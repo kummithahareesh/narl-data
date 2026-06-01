@@ -14,7 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      excel_uploads: {
+        Row: {
+          columns: Json
+          created_at: string
+          file_name: string
+          id: string
+          row_count: number
+          rows: Json
+          sheet_name: string | null
+          user_id: string
+        }
+        Insert: {
+          columns?: Json
+          created_at?: string
+          file_name: string
+          id?: string
+          row_count?: number
+          rows?: Json
+          sheet_name?: string | null
+          user_id: string
+        }
+        Update: {
+          columns?: Json
+          created_at?: string
+          file_name?: string
+          id?: string
+          row_count?: number
+          rows?: Json
+          sheet_name?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
