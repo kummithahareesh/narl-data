@@ -26,10 +26,11 @@
     <nav class="sidebar-nav">
       <a href="#dashboard" class="nav-link active" data-section="dashboard"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a>
       <a href="#search" class="nav-link" data-section="search"><i class="fa-solid fa-magnifying-glass"></i><span>Search Records</span></a>
+      <a href="#upload" class="nav-link" data-section="upload"><i class="fa-solid fa-file-arrow-up"></i><span>Upload Excel</span></a>
       <a href="#analytics" class="nav-link" data-section="analytics"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
       <a href="#reports" class="nav-link" data-section="reports"><i class="fa-solid fa-file-lines"></i><span>Reports</span></a>
       <a href="#settings" class="nav-link" data-section="settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
-      <a href="login.html" class="nav-link text-danger-emphasis"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a>
+      <a href="#" id="logoutLink" class="nav-link text-danger-emphasis"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a>
     </nav>
   </aside>
 
@@ -52,11 +53,10 @@
             <i class="fa-solid fa-user-circle fs-4"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-            <li><h6 class="dropdown-header">Signed in as<br/><strong>Admin</strong></h6></li>
-            <li><a class="dropdown-item" href="#"><i class="fa-regular fa-user me-2"></i>Profile</a></li>
-            <li><a class="dropdown-item" href="#"><i class="fa-solid fa-gear me-2"></i>Settings</a></li>
+            <li><h6 class="dropdown-header">Signed in as<br/><strong id="userEmail">—</strong></h6></li>
+            <li><a class="dropdown-item" href="#" data-section="settings"><i class="fa-solid fa-gear me-2"></i>Settings</a></li>
             <li><hr class="dropdown-divider"/></li>
-            <li><a class="dropdown-item text-danger" href="login.html"><i class="fa-solid fa-right-from-bracket me-2"></i>Logout</a></li>
+            <li><a class="dropdown-item text-danger" href="#" id="logoutDropdown"><i class="fa-solid fa-right-from-bracket me-2"></i>Logout</a></li>
           </ul>
         </div>
       </div>
@@ -237,13 +237,81 @@
         </div>
       </section>
 
+      <!-- Upload Section -->
+      <section id="section-upload" class="app-section d-none">
+        <div class="row g-3">
+          <div class="col-12 col-lg-7">
+            <div class="panel">
+              <div class="panel-header">
+                <h6 class="m-0 fw-semibold"><i class="fa-solid fa-file-arrow-up me-2"></i>Upload Excel file</h6>
+              </div>
+              <div class="p-3">
+                <label for="excelFile" class="upload-dropzone" id="uploadDropzone">
+                  <i class="fa-solid fa-cloud-arrow-up fa-2x mb-2"></i>
+                  <div class="fw-semibold">Click or drag .xlsx / .xls / .csv here</div>
+                  <small class="text-muted">Parsed instantly in your browser. Max ~10MB recommended.</small>
+                  <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" hidden />
+                </label>
+
+                <div id="uploadMeta" class="d-none mt-3">
+                  <div class="d-flex justify-content-between flex-wrap gap-2 align-items-center">
+                    <div>
+                      <div class="fw-semibold" id="uploadFileName"></div>
+                      <small class="text-muted" id="uploadFileInfo"></small>
+                    </div>
+                    <div class="d-flex gap-2">
+                      <button class="btn btn-outline-secondary btn-sm" id="clearUpload"><i class="fa-solid fa-xmark me-1"></i>Clear</button>
+                      <button class="btn btn-gradient btn-sm" id="saveUpload">
+                        <i class="fa-solid fa-cloud-arrow-up me-1"></i>
+                        <span>Save to server</span>
+                        <span class="spinner-border spinner-border-sm ms-2 d-none" id="saveSpinner"></span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="table-responsive mt-3" style="max-height:320px">
+                    <table class="table table-sm table-striped align-middle mb-0" id="uploadPreview">
+                      <thead class="table-light"></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-5">
+            <div class="panel mb-3">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-regular fa-circle-question me-2"></i>How to upload</h6></div>
+              <div class="p-3">
+                <ol class="small mb-0 ps-3" style="line-height:1.7">
+                  <li>Click the dropzone (or drag a file in).</li>
+                  <li>Pick an <code>.xlsx</code>, <code>.xls</code> or <code>.csv</code> file.</li>
+                  <li>The first sheet is parsed and previewed instantly.</li>
+                  <li>Click <strong>Save to server</strong> to store it in your account.</li>
+                  <li>Saved files appear below and are private to you.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-clock-rotate-left me-2"></i>Your saved uploads</h6></div>
+              <div class="p-3">
+                <ul class="list-group list-group-flush" id="uploadHistory">
+                  <li class="text-muted small text-center py-3">No uploads yet.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Reports Section -->
       <section id="section-reports" class="app-section d-none">
         <div class="panel">
           <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-file-lines me-2"></i>Reports</h6></div>
           <div class="p-4 text-center text-muted">
             <i class="fa-regular fa-file-pdf fa-3x mb-3 opacity-50"></i>
-            <p class="mb-0">Report generation will be available once the backend is connected.</p>
+            <p class="mb-0">Report generation will be available once your Flask backend is connected.</p>
           </div>
         </div>
       </section>
@@ -282,6 +350,8 @@
   <script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/script.js"></script>
   <script>NARL.initDashboard();</script>
 </body>
