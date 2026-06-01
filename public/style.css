@@ -237,3 +237,16 @@ table.dataTable tbody tr:hover{background:rgba(79,70,229,.06)!important}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+/* ---------- Upload dropzone ---------- */
+.upload-dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:.25rem;padding:2.5rem 1rem;
+  border:2px dashed var(--border);border-radius:14px;cursor:pointer;
+  background:var(--bg);color:var(--muted);transition:all .2s;
+}
+.upload-dropzone:hover,.upload-dropzone.drag{
+  border-color:var(--brand-1);color:var(--brand-1);
+  background:rgba(79,70,229,.05);
+}
+.upload-dropzone i{color:var(--brand-1)}
