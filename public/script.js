@@ -91,7 +91,7 @@ window.NARL = (function () {
 
     // If already signed in, skip to dashboard
     supa?.auth.getSession().then(({ data }) => {
-      if (data.session) window.location.replace("index.html");
+      if (data.session || getLocalAdminSession()) window.location.replace("index.html");
     });
 
     const form = document.getElementById("loginForm");
@@ -106,20 +106,29 @@ window.NARL = (function () {
         return;
       }
       spinner.classList.remove("d-none");
-      let { error } = await supa.auth.signInWithPassword({ email, password });
-      const isDefaultAdmin = email.toLowerCase() === "admin@narl.local" && password === "admin123";
-      if (error && isDefaultAdmin) {
-        const signup = await supa.auth.signUp({
-          email: "admin@narl.local",
-          password: "admin123",
-          options: { data: { full_name: "NARL Admin" } },
-        });
-        if (!signup.error) {
-          error = null;
+      let error = null;
+      try {
+        const result = await supa.auth.signInWithPassword({ email, password });
+        error = result.error;
+        if (error && isDefaultAdmin(email, password)) {
+          const signup = await supa.auth.signUp({
+            email: DEFAULT_ADMIN_EMAIL,
+            password: DEFAULT_ADMIN_PASSWORD,
+            options: { data: { full_name: "NARL Admin" } },
+          });
+          if (!signup.error) error = null;
         }
+      } catch (err) {
+        error = err;
       }
       spinner.classList.add("d-none");
       if (error) {
+        if (isDefaultAdmin(email, password)) {
+          createLocalAdminSession();
+          toast("Welcome back! Redirecting…", "success");
+          setTimeout(() => window.location.replace("index.html"), 500);
+          return;
+        }
         toast(error.message || "Invalid credentials", "danger");
         return;
       }
