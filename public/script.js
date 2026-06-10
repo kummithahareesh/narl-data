@@ -450,8 +450,9 @@ window.NARL = (function () {
 
     // Session guard
     const { data: { session } } = await supa.auth.getSession();
-    if (!session) { window.location.replace("login.html"); return; }
-    document.getElementById("userEmail").textContent = session.user.email;
+    const localSession = getLocalAdminSession();
+    if (!session && !localSession) { window.location.replace("login.html"); return; }
+    document.getElementById("userEmail").textContent = session?.user?.email || localSession.user.email;
 
     setTimeout(() => document.getElementById("pageLoader")?.classList.add("hidden"), 300);
 
@@ -492,6 +493,7 @@ window.NARL = (function () {
     // Logout
     const doLogout = async (e) => {
       e?.preventDefault();
+      clearLocalAdminSession();
       await supa.auth.signOut();
       window.location.replace("login.html");
     };
@@ -503,7 +505,7 @@ window.NARL = (function () {
       if (event === "SIGNED_OUT") window.location.replace("login.html");
     });
 
-    toast(`Welcome back, ${session.user.email}`, "success");
+    toast(`Welcome back, ${session?.user?.email || localSession.user.email}`, "success");
   }
 
   return { initLogin, initSignup, initDashboard };
