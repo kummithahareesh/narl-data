@@ -3,6 +3,9 @@ window.NARL = (function () {
   // ---------- Supabase config (publishable values, safe in browser) ----------
   const SUPABASE_URL = "https://fenravzdhdvjiwxofpuj.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZlbnJhdnpkaGR2aml3eG9mcHVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMjMxNjcsImV4cCI6MjA5NTg5OTE2N30.3ftcX9zLiSB-hVyZ7TgI3B23KU1lGKdEzsbYkj6Gros";
+  const DEFAULT_ADMIN_EMAIL = "admin@narl.local";
+  const DEFAULT_ADMIN_PASSWORD = "admin123";
+  const LOCAL_ADMIN_SESSION_KEY = "narl-local-admin-session";
   let sb = null;
   function getSb() {
     if (!sb && window.supabase?.createClient) {
@@ -11,6 +14,33 @@ window.NARL = (function () {
       });
     }
     return sb;
+  }
+
+  function isDefaultAdmin(email, password) {
+    return email.toLowerCase() === DEFAULT_ADMIN_EMAIL && password === DEFAULT_ADMIN_PASSWORD;
+  }
+
+  function createLocalAdminSession() {
+    const session = {
+      user: { email: DEFAULT_ADMIN_EMAIL },
+      created_at: Date.now(),
+    };
+    localStorage.setItem(LOCAL_ADMIN_SESSION_KEY, JSON.stringify(session));
+    return session;
+  }
+
+  function getLocalAdminSession() {
+    try {
+      const raw = localStorage.getItem(LOCAL_ADMIN_SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
+      return null;
+    }
+  }
+
+  function clearLocalAdminSession() {
+    localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
   }
 
   // ---------- Toast ----------
