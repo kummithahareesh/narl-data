@@ -353,6 +353,11 @@ window.NARL = (function () {
   async function saveUploadToServer() {
     if (!parsedUpload) return;
     const supa = getSb();
+    const localSession = getLocalAdminSession();
+    if (localSession) {
+      toast("Demo admin mode: upload preview works, but cloud saving needs backend login.", "info");
+      return;
+    }
     const { data: { user } } = await supa.auth.getUser();
     if (!user) { toast("Please sign in again", "warning"); return; }
     const spinner = document.getElementById("saveSpinner");
@@ -375,10 +380,22 @@ window.NARL = (function () {
     const supa = getSb();
     const list = document.getElementById("uploadHistory");
     if (!list) return;
-    const { data, error } = await supa.from("excel_uploads")
-      .select("id, file_name, sheet_name, row_count, created_at")
-      .order("created_at", { ascending: false })
-      .limit(10);
+    if (getLocalAdminSession()) {
+      list.innerHTML = `<li class="text-muted small text-center py-3">Backend fetch unavailable in this browser. Sign in again later to view saved uploads.</li>`;
+      return;
+    }
+    let data = null;
+    let error = null;
+    try {
+      const result = await supa.from("excel_uploads")
+        .select("id, file_name, sheet_name, row_count, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      data = result.data;
+      error = result.error;
+    } catch (err) {
+      error = err;
+    }
     if (error) { list.innerHTML = `<li class="text-danger small text-center py-3">${error.message}</li>`; return; }
     if (!data?.length) { list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`; return; }
     list.innerHTML = data.map(u => `
