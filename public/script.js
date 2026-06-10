@@ -3,6 +3,9 @@ window.NARL = (function () {
   // ---------- Supabase config (publishable values, safe in browser) ----------
   const SUPABASE_URL = "https://fenravzdhdvjiwxofpuj.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZlbnJhdnpkaGR2aml3eG9mcHVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMjMxNjcsImV4cCI6MjA5NTg5OTE2N30.3ftcX9zLiSB-hVyZ7TgI3B23KU1lGKdEzsbYkj6Gros";
+  const DEFAULT_ADMIN_EMAIL = "admin@narl.local";
+  const DEFAULT_ADMIN_PASSWORD = "admin123";
+  const LOCAL_ADMIN_SESSION_KEY = "narl-local-admin-session";
   let sb = null;
   function getSb() {
     if (!sb && window.supabase?.createClient) {
@@ -11,6 +14,33 @@ window.NARL = (function () {
       });
     }
     return sb;
+  }
+
+  function isDefaultAdmin(email, password) {
+    return email.toLowerCase() === DEFAULT_ADMIN_EMAIL && password === DEFAULT_ADMIN_PASSWORD;
+  }
+
+  function createLocalAdminSession() {
+    const session = {
+      user: { email: DEFAULT_ADMIN_EMAIL },
+      created_at: Date.now(),
+    };
+    localStorage.setItem(LOCAL_ADMIN_SESSION_KEY, JSON.stringify(session));
+    return session;
+  }
+
+  function getLocalAdminSession() {
+    try {
+      const raw = localStorage.getItem(LOCAL_ADMIN_SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
+      return null;
+    }
+  }
+
+  function clearLocalAdminSession() {
+    localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
   }
 
   // ---------- Toast ----------
@@ -61,7 +91,7 @@ window.NARL = (function () {
 
     // If already signed in, skip to dashboard
     supa?.auth.getSession().then(({ data }) => {
-      if (data.session) window.location.replace("index.html");
+      if (data.session || getLocalAdminSession()) window.location.replace("index.html");
     });
 
     const form = document.getElementById("loginForm");
@@ -76,20 +106,29 @@ window.NARL = (function () {
         return;
       }
       spinner.classList.remove("d-none");
-      let { error } = await supa.auth.signInWithPassword({ email, password });
-      const isDefaultAdmin = email.toLowerCase() === "admin@narl.local" && password === "admin123";
-      if (error && isDefaultAdmin) {
-        const signup = await supa.auth.signUp({
-          email: "admin@narl.local",
-          password: "admin123",
-          options: { data: { full_name: "NARL Admin" } },
-        });
-        if (!signup.error) {
-          error = null;
+      let error = null;
+      try {
+        const result = await supa.auth.signInWithPassword({ email, password });
+        error = result.error;
+        if (error && isDefaultAdmin(email, password)) {
+          const signup = await supa.auth.signUp({
+            email: DEFAULT_ADMIN_EMAIL,
+            password: DEFAULT_ADMIN_PASSWORD,
+            options: { data: { full_name: "NARL Admin" } },
+          });
+          if (!signup.error) error = null;
         }
+      } catch (err) {
+        error = err;
       }
       spinner.classList.add("d-none");
       if (error) {
+        if (isDefaultAdmin(email, password)) {
+          createLocalAdminSession();
+          toast("Welcome back! Redirecting…", "success");
+          setTimeout(() => window.location.replace("index.html"), 500);
+          return;
+        }
         toast(error.message || "Invalid credentials", "danger");
         return;
       }
@@ -314,6 +353,11 @@ window.NARL = (function () {
   async function saveUploadToServer() {
     if (!parsedUpload) return;
     const supa = getSb();
+    const localSession = getLocalAdminSession();
+    if (localSession) {
+      toast("Demo admin mode: upload preview works, but cloud saving needs backend login.", "info");
+      return;
+    }
     const { data: { user } } = await supa.auth.getUser();
     if (!user) { toast("Please sign in again", "warning"); return; }
     const spinner = document.getElementById("saveSpinner");
@@ -336,10 +380,22 @@ window.NARL = (function () {
     const supa = getSb();
     const list = document.getElementById("uploadHistory");
     if (!list) return;
-    const { data, error } = await supa.from("excel_uploads")
-      .select("id, file_name, sheet_name, row_count, created_at")
-      .order("created_at", { ascending: false })
-      .limit(10);
+    if (getLocalAdminSession()) {
+      list.innerHTML = `<li class="text-muted small text-center py-3">Backend fetch unavailable in this browser. Sign in again later to view saved uploads.</li>`;
+      return;
+    }
+    let data = null;
+    let error = null;
+    try {
+      const result = await supa.from("excel_uploads")
+        .select("id, file_name, sheet_name, row_count, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      data = result.data;
+      error = result.error;
+    } catch (err) {
+      error = err;
+    }
     if (error) { list.innerHTML = `<li class="text-danger small text-center py-3">${error.message}</li>`; return; }
     if (!data?.length) { list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`; return; }
     list.innerHTML = data.map(u => `
@@ -394,8 +450,9 @@ window.NARL = (function () {
 
     // Session guard
     const { data: { session } } = await supa.auth.getSession();
-    if (!session) { window.location.replace("login.html"); return; }
-    document.getElementById("userEmail").textContent = session.user.email;
+    const localSession = getLocalAdminSession();
+    if (!session && !localSession) { window.location.replace("login.html"); return; }
+    document.getElementById("userEmail").textContent = session?.user?.email || localSession.user.email;
 
     setTimeout(() => document.getElementById("pageLoader")?.classList.add("hidden"), 300);
 
@@ -436,6 +493,7 @@ window.NARL = (function () {
     // Logout
     const doLogout = async (e) => {
       e?.preventDefault();
+      clearLocalAdminSession();
       await supa.auth.signOut();
       window.location.replace("login.html");
     };
@@ -447,7 +505,7 @@ window.NARL = (function () {
       if (event === "SIGNED_OUT") window.location.replace("login.html");
     });
 
-    toast(`Welcome back, ${session.user.email}`, "success");
+    toast(`Welcome back, ${session?.user?.email || localSession.user.email}`, "success");
   }
 
   return { initLogin, initSignup, initDashboard };
