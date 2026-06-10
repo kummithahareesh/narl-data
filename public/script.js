@@ -1,11 +1,12 @@
-/* NARL Data Portal — Frontend logic (Supabase-powered) */
+/* NARL Data Portal — Frontend logic (Supabase-powered, dataset-driven) */
 window.NARL = (function () {
-  // ---------- Supabase config (publishable values, safe in browser) ----------
+  // ---------- Supabase config ----------
   const SUPABASE_URL = "https://fenravzdhdvjiwxofpuj.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZlbnJhdnpkaGR2aml3eG9mcHVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMjMxNjcsImV4cCI6MjA5NTg5OTE2N30.3ftcX9zLiSB-hVyZ7TgI3B23KU1lGKdEzsbYkj6Gros";
   const DEFAULT_ADMIN_EMAIL = "admin@narl.local";
   const DEFAULT_ADMIN_PASSWORD = "admin123";
   const LOCAL_ADMIN_SESSION_KEY = "narl-local-admin-session";
+  const DATASET_KEY = "narl-dataset-v1";
   let sb = null;
   function getSb() {
     if (!sb && window.supabase?.createClient) {
@@ -15,38 +16,20 @@ window.NARL = (function () {
     }
     return sb;
   }
-
-  function isDefaultAdmin(email, password) {
-    return email.toLowerCase() === DEFAULT_ADMIN_EMAIL && password === DEFAULT_ADMIN_PASSWORD;
-  }
-
+  const isDefaultAdmin = (e, p) => e.toLowerCase() === DEFAULT_ADMIN_EMAIL && p === DEFAULT_ADMIN_PASSWORD;
   function createLocalAdminSession() {
-    const session = {
-      user: { email: DEFAULT_ADMIN_EMAIL },
-      created_at: Date.now(),
-    };
-    localStorage.setItem(LOCAL_ADMIN_SESSION_KEY, JSON.stringify(session));
-    return session;
+    const s = { user: { email: DEFAULT_ADMIN_EMAIL }, created_at: Date.now() };
+    localStorage.setItem(LOCAL_ADMIN_SESSION_KEY, JSON.stringify(s)); return s;
   }
-
   function getLocalAdminSession() {
-    try {
-      const raw = localStorage.getItem(LOCAL_ADMIN_SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (_) {
-      localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
-      return null;
-    }
+    try { const r = localStorage.getItem(LOCAL_ADMIN_SESSION_KEY); return r ? JSON.parse(r) : null; }
+    catch { localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY); return null; }
   }
-
-  function clearLocalAdminSession() {
-    localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
-  }
+  const clearLocalAdminSession = () => localStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
 
   // ---------- Toast ----------
   function toast(message, variant = "primary") {
-    const container = document.getElementById("toastContainer");
-    if (!container) return;
+    const container = document.getElementById("toastContainer"); if (!container) return;
     const id = "t" + Date.now() + Math.random().toString(36).slice(2, 6);
     const colors = { primary:"bg-primary", success:"bg-success", danger:"bg-danger", warning:"bg-warning text-dark", info:"bg-info text-dark", secondary:"bg-secondary" };
     container.insertAdjacentHTML("beforeend", `
@@ -70,9 +53,8 @@ window.NARL = (function () {
     const sw = document.getElementById("darkModeSwitch");
     if (sw) sw.checked = theme === "dark";
   }
-  function initTheme() { applyTheme(localStorage.getItem("narl-theme") || "light"); }
+  const initTheme = () => applyTheme(localStorage.getItem("narl-theme") || "light");
 
-  // ---------- Password reveal ----------
   function wirePasswordToggle() {
     const toggle = document.getElementById("togglePassword");
     const pwd = document.getElementById("password");
@@ -83,44 +65,30 @@ window.NARL = (function () {
     });
   }
 
-  // ---------- Login ----------
+  // ---------- Login / Signup (unchanged behavior) ----------
   function initLogin() {
-    initTheme();
-    wirePasswordToggle();
+    initTheme(); wirePasswordToggle();
     const supa = getSb();
-
-    // If already signed in, skip to dashboard
     supa?.auth.getSession().then(({ data }) => {
       if (data.session || getLocalAdminSession()) window.location.replace("index.html");
     });
-
     const form = document.getElementById("loginForm");
     const spinner = document.getElementById("loginSpinner");
-
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
-      if (!email || password.length < 6) {
-        toast("Enter a valid email and a password of at least 6 characters", "warning");
-        return;
-      }
+      if (!email || password.length < 6) { toast("Enter a valid email and a password of at least 6 characters", "warning"); return; }
       spinner.classList.remove("d-none");
       let error = null;
       try {
         const result = await supa.auth.signInWithPassword({ email, password });
         error = result.error;
         if (error && isDefaultAdmin(email, password)) {
-          const signup = await supa.auth.signUp({
-            email: DEFAULT_ADMIN_EMAIL,
-            password: DEFAULT_ADMIN_PASSWORD,
-            options: { data: { full_name: "NARL Admin" } },
-          });
+          const signup = await supa.auth.signUp({ email: DEFAULT_ADMIN_EMAIL, password: DEFAULT_ADMIN_PASSWORD, options: { data: { full_name: "NARL Admin" } } });
           if (!signup.error) error = null;
         }
-      } catch (err) {
-        error = err;
-      }
+      } catch (err) { error = err; }
       spinner.classList.add("d-none");
       if (error) {
         if (isDefaultAdmin(email, password)) {
@@ -129,166 +97,269 @@ window.NARL = (function () {
           setTimeout(() => window.location.replace("index.html"), 500);
           return;
         }
-        toast(error.message || "Invalid credentials", "danger");
-        return;
+        toast(error.message || "Invalid credentials", "danger"); return;
       }
       toast("Welcome back! Redirecting…", "success");
       setTimeout(() => window.location.replace("index.html"), 500);
     });
   }
 
-  // ---------- Signup ----------
   function initSignup() {
-    initTheme();
-    wirePasswordToggle();
+    initTheme(); wirePasswordToggle();
     const supa = getSb();
-
     const form = document.getElementById("signupForm");
     const spinner = document.getElementById("signupSpinner");
-
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fullName = document.getElementById("fullName").value.trim().slice(0, 80);
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
-      if (!fullName || !email || password.length < 6) {
-        toast("Fill all fields. Password must be at least 6 characters.", "warning");
-        return;
-      }
+      if (!fullName || !email || password.length < 6) { toast("Fill all fields. Password must be at least 6 characters.", "warning"); return; }
       spinner.classList.remove("d-none");
-      const { data, error } = await supa.auth.signUp({
-        email, password,
-        options: {
-          emailRedirectTo: window.location.origin + "/login.html",
-          data: { full_name: fullName },
-        },
-      });
+      const { data, error } = await supa.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/login.html", data: { full_name: fullName } } });
       spinner.classList.add("d-none");
       if (error) { toast(error.message, "danger"); return; }
-      if (data.session) {
-        toast("Account created! Redirecting…", "success");
-        setTimeout(() => window.location.replace("index.html"), 500);
-      } else {
-        toast("Check your email to confirm your account.", "info");
-        setTimeout(() => window.location.replace("login.html"), 1500);
-      }
+      if (data.session) { toast("Account created! Redirecting…", "success"); setTimeout(() => window.location.replace("index.html"), 500); }
+      else { toast("Check your email to confirm your account.", "info"); setTimeout(() => window.location.replace("login.html"), 1500); }
     });
   }
 
-  // ---------- Sample data (demo) ----------
-  const categories = ["Atmospheric", "Radar", "Lidar", "Satellite", "Weather", "Ionosphere"];
-  const statuses = [
-    { label: "Active", cls: "status-active" },
-    { label: "Pending", cls: "status-pending" },
-    { label: "Under Review", cls: "status-review" },
-    { label: "Rejected", cls: "status-rejected" },
-  ];
-  const pad = (n) => (n < 10 ? "0" + n : "" + n);
-  const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-  function generateData(n = 80) {
-    const rows = [], today = new Date();
-    for (let i = 0; i < n; i++) {
-      const d = new Date(today); d.setDate(today.getDate() - Math.floor(Math.random() * 365));
-      const cat = categories[Math.floor(Math.random()*categories.length)];
-      const st = statuses[Math.floor(Math.random()*statuses.length)];
-      rows.push({
-        date: fmtDate(d), id: "NARL-" + (10000 + i), category: cat,
-        status: `<span class="status-pill ${st.cls}">${st.label}</span>`,
-        remarks: ["Verified data","Awaiting review","Calibration pending","Auto-ingested","Manual entry"][Math.floor(Math.random()*5)],
-      });
+  // ---------- Dataset (driven by uploaded Excel) ----------
+  // dataset = { columns:[], rows:[{col:val,...}], dateKey, fileName, sheetName }
+  let dataset = null;
+  let table = null;
+  let chartRefs = {};
+
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  }
+
+  // Parse many date shapes (Excel "01-04-2024", "2024-04-01", Date obj, Excel serial, etc.)
+  function parseRowDate(v) {
+    if (v == null || v === "") return null;
+    if (v instanceof Date && !isNaN(v)) return v;
+    if (typeof v === "number") {
+      // Excel serial number (days since 1899-12-30)
+      const ms = Math.round((v - 25569) * 86400 * 1000);
+      const d = new Date(ms); return isNaN(d) ? null : d;
     }
-    return rows;
+    const s = String(v).trim();
+    // DD-MM-YYYY or DD/MM/YYYY
+    let m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+    if (m) {
+      let [_, dd, mm, yy] = m; if (yy.length === 2) yy = "20" + yy;
+      const d = new Date(+yy, +mm - 1, +dd); return isNaN(d) ? null : d;
+    }
+    // YYYY-MM-DD
+    m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (m) { const d = new Date(+m[1], +m[2]-1, +m[3]); return isNaN(d) ? null : d; }
+    const d = new Date(s); return isNaN(d) ? null : d;
+  }
+  const pad = n => (n<10?"0":"")+n;
+  const toISO = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+  function detectDateKey(columns, rows) {
+    if (!rows.length) return null;
+    // Prefer a column named like "date"
+    const named = columns.find(c => /date/i.test(c));
+    if (named && rows.some(r => parseRowDate(r[named]))) return named;
+    // Otherwise pick the column with most parseable dates
+    let best = null, bestScore = 0;
+    for (const c of columns) {
+      const score = rows.reduce((a, r) => a + (parseRowDate(r[c]) ? 1 : 0), 0);
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    return bestScore > rows.length / 2 ? best : null;
   }
 
-  // ---------- Counters ----------
-  function animateCounters() {
-    document.querySelectorAll(".stat-value").forEach((el) => {
-      const target = +el.dataset.count, dur = 1200, start = performance.now();
-      const step = (now) => {
-        const p = Math.min((now - start) / dur, 1);
-        el.textContent = Math.floor(p * target).toLocaleString();
-        if (p < 1) requestAnimationFrame(step);
-        else el.textContent = target.toLocaleString();
-      };
-      requestAnimationFrame(step);
-    });
+  function detectCategoricalKeys(columns, rows) {
+    // Return up to 2 columns with low cardinality (good for pie/doughnut)
+    const cands = [];
+    for (const c of columns) {
+      const vals = new Set(); let nonNum = 0;
+      for (const r of rows) {
+        const v = r[c]; if (v === "" || v == null) continue;
+        vals.add(String(v));
+        if (typeof v !== "number" && isNaN(+v)) nonNum++;
+      }
+      const card = vals.size;
+      if (card >= 2 && card <= 12 && nonNum > rows.length * 0.5) cands.push({ c, card });
+    }
+    cands.sort((a, b) => a.card - b.card);
+    return cands.slice(0, 2).map(x => x.c);
+  }
+
+  function saveDataset() {
+    if (!dataset) { localStorage.removeItem(DATASET_KEY); return; }
+    try {
+      const slim = { ...dataset, rows: dataset.rows.slice(0, 5000) };
+      localStorage.setItem(DATASET_KEY, JSON.stringify(slim));
+    } catch (e) { /* quota — ignore */ }
+  }
+  function loadDataset() {
+    try { const r = localStorage.getItem(DATASET_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
+  }
+
+  // ---------- KPI counters ----------
+  function animateCounter(el, target) {
+    const dur = 900, start = performance.now();
+    const step = (now) => {
+      const p = Math.min((now - start) / dur, 1);
+      el.textContent = Math.floor(p * target).toLocaleString();
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = target.toLocaleString();
+    };
+    requestAnimationFrame(step);
+  }
+  function updateKPIs() {
+    const els = document.querySelectorAll(".stat-value");
+    if (!els.length) return;
+    let total = 0, today = 0, month = 0, year = 0;
+    if (dataset?.rows?.length) {
+      const now = new Date();
+      const ymd = toISO(now), ym = ymd.slice(0,7), y = String(now.getFullYear());
+      total = dataset.rows.length;
+      const dk = dataset.dateKey;
+      if (dk) for (const r of dataset.rows) {
+        const d = parseRowDate(r[dk]); if (!d) continue;
+        const iso = toISO(d);
+        if (iso === ymd) today++;
+        if (iso.startsWith(ym)) month++;
+        if (iso.startsWith(y)) year++;
+      }
+    }
+    const vals = [total, today, month, year];
+    els.forEach((el, i) => { el.dataset.count = vals[i] ?? 0; animateCounter(el, vals[i] ?? 0); });
   }
 
   // ---------- Charts ----------
-  let chartRefs = {};
+  const PALETTE = ["#4f46e5","#06b6d4","#8b5cf6","#10b981","#f59e0b","#ec4899","#ef4444","#3b82f6","#14b8a6","#a855f7","#eab308","#f97316"];
+
+  function groupBy(rows, keyFn) {
+    const m = new Map();
+    for (const r of rows) { const k = keyFn(r); if (k == null) continue; m.set(k, (m.get(k) || 0) + 1); }
+    return m;
+  }
+
   function buildCharts() {
-    Object.values(chartRefs).forEach((c) => c?.destroy?.());
+    Object.values(chartRefs).forEach(c => c?.destroy?.());
     chartRefs = {};
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    const text = dark ? "#cbd5e1" : "#374151";
-    const grid = dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.06)";
-    Chart.defaults.color = text; Chart.defaults.borderColor = grid;
+    Chart.defaults.color = dark ? "#cbd5e1" : "#374151";
+    Chart.defaults.borderColor = dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.06)";
 
+    const rows = dataset?.rows || [];
+    const dk = dataset?.dateKey;
+
+    // Monthly bar (current year, or all if none parseable)
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    const monthly = months.map(() => Math.floor(Math.random() * 800) + 200);
-    const yearly = [2200, 3100, 4800, 6200, 7400, 9800];
-    const catCounts = categories.map(() => Math.floor(Math.random() * 200) + 50);
-    const statusCounts = [42, 25, 18, 15];
-    const grad = (ctx,a,b)=>{const g=ctx.createLinearGradient(0,0,0,300);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
-    const baseOpts = { responsive:true, maintainAspectRatio:false };
+    const monthly = new Array(12).fill(0);
+    const yearMap = new Map();
+    const catKeys = detectCategoricalKeys(dataset?.columns || [], rows);
+    if (dk) {
+      for (const r of rows) {
+        const d = parseRowDate(r[dk]); if (!d) continue;
+        monthly[d.getMonth()]++;
+        yearMap.set(d.getFullYear(), (yearMap.get(d.getFullYear()) || 0) + 1);
+      }
+    }
+    const years = [...yearMap.keys()].sort();
+    const yearly = years.map(y => yearMap.get(y));
 
     const mk = (id, type, data, extra={}) => {
       const el = document.getElementById(id); if (!el) return;
-      chartRefs[id] = new Chart(el.getContext("2d"), { type, data, options:{...baseOpts, ...extra}});
+      chartRefs[id] = new Chart(el.getContext("2d"), { type, data, options: { responsive: true, maintainAspectRatio: false, ...extra } });
     };
+    const grad = (ctx,a,b)=>{const g=ctx.createLinearGradient(0,0,0,300);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
 
-    [["miniBarChart"],["barChart"]].forEach(([id]) => {
+    ["miniBarChart","barChart"].forEach(id => {
       const el = document.getElementById(id); if (!el) return;
       const ctx = el.getContext("2d");
       chartRefs[id] = new Chart(ctx, {
-        type:"bar",
-        data:{labels:months,datasets:[{label:"Records",data:monthly,backgroundColor:grad(ctx,"#4f46e5","#06b6d4"),borderRadius:8,borderSkipped:false}]},
-        options:{...baseOpts,plugins:{legend:{display:false}},scales:{y:{grid:{color:grid}},x:{grid:{display:false}}}},
+        type: "bar",
+        data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
       });
     });
 
-    mk("lineChart","line",
-      {labels:["2021","2022","2023","2024","2025","2026"],datasets:[{label:"Records",data:yearly,borderColor:"#8b5cf6",backgroundColor:"rgba(139,92,246,.15)",fill:true,tension:.4,pointBackgroundColor:"#8b5cf6",pointRadius:5}]},
-      {plugins:{legend:{display:false}}});
-    mk("pieChart","pie",
-      {labels:categories,datasets:[{data:catCounts,backgroundColor:["#4f46e5","#06b6d4","#8b5cf6","#10b981","#f59e0b","#ec4899"],borderWidth:0}]},
-      {plugins:{legend:{position:"bottom"}}});
-    mk("miniPieChart","pie",
-      {labels:categories,datasets:[{data:catCounts,backgroundColor:["#4f46e5","#06b6d4","#8b5cf6","#10b981","#f59e0b","#ec4899"],borderWidth:0}]},
-      {plugins:{legend:{position:"bottom"}}});
-    mk("doughnutChart","doughnut",
-      {labels:["Active","Pending","Review","Rejected"],datasets:[{data:statusCounts,backgroundColor:["#10b981","#f59e0b","#06b6d4","#ef4444"],borderWidth:0}]},
-      {cutout:"65%",plugins:{legend:{position:"bottom"}}});
+    mk("lineChart", "line",
+      { labels: years.map(String), datasets: [{ label: "Records", data: yearly, borderColor: "#8b5cf6", backgroundColor: "rgba(139,92,246,.15)", fill: true, tension: .4, pointBackgroundColor: "#8b5cf6", pointRadius: 5 }] },
+      { plugins: { legend: { display: false } } });
+
+    // Pie from first detected categorical
+    const cat1 = catKeys[0];
+    if (cat1) {
+      const grp = groupBy(rows, r => r[cat1] ?? "—");
+      const labels = [...grp.keys()].map(String);
+      const data = labels.map(l => grp.get(l));
+      const colors = labels.map((_, i) => PALETTE[i % PALETTE.length]);
+      mk("pieChart", "pie",
+        { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+        { plugins: { legend: { position: "bottom" }, title: { display: true, text: cat1 } } });
+      mk("miniPieChart", "pie",
+        { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+        { plugins: { legend: { position: "bottom" }, title: { display: true, text: cat1 } } });
+    }
+    // Doughnut from second detected categorical
+    const cat2 = catKeys[1] || catKeys[0];
+    if (cat2) {
+      const grp = groupBy(rows, r => r[cat2] ?? "—");
+      const labels = [...grp.keys()].map(String);
+      const data = labels.map(l => grp.get(l));
+      const colors = labels.map((_, i) => PALETTE[(i + 3) % PALETTE.length]);
+      mk("doughnutChart", "doughnut",
+        { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+        { cutout: "65%", plugins: { legend: { position: "bottom" }, title: { display: true, text: cat2 } } });
+    }
   }
 
-  // ---------- DataTable ----------
-  let table;
-  function initTable() {
-    const data = generateData(80);
-    table = $("#recordsTable").DataTable({
-      data: data.map(r => [r.date, r.id, r.category, r.status, r.remarks]),
-      pageLength: 10, lengthMenu: [5,10,25,50],
-      order: [[0,"desc"]], responsive: true, fixedHeader: true,
+  // ---------- Records table (dynamic columns) ----------
+  function rebuildTable() {
+    const tableEl = document.getElementById("recordsTable");
+    if (!tableEl) return;
+    if (table) { try { table.destroy(); } catch {} table = null; }
+    const cols = dataset?.columns || ["Date","Record ID","Category","Status","Remarks"];
+    const rows = dataset?.rows || [];
+    // Rebuild header
+    const thead = tableEl.querySelector("thead");
+    thead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr>`;
+    const dk = dataset?.dateKey;
+    const dataRows = rows.map(r => cols.map(c => {
+      let v = r[c];
+      if (c === dk) { const d = parseRowDate(v); if (d) v = toISO(d); }
+      return v == null ? "" : String(v);
+    }));
+    const dateColIdx = dk ? cols.indexOf(dk) : -1;
+    table = $(tableEl).DataTable({
+      data: dataRows,
+      pageLength: 10, lengthMenu: [5,10,25,50,100],
+      order: dateColIdx >= 0 ? [[dateColIdx, "desc"]] : [],
+      responsive: true, fixedHeader: true,
       dom: '<"d-flex justify-content-between flex-wrap gap-2 mb-3"Bf>rtip',
       buttons: [
-        { extend:"copy", className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-regular fa-copy me-1"></i>Copy' },
-        { extend:"csv",  className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-file-csv me-1"></i>CSV' },
-        { extend:"excel",className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-file-excel me-1"></i>Excel' },
-        { extend:"print",className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-print me-1"></i>Print' },
+        { extend:"copy",  className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-regular fa-copy me-1"></i>Copy' },
+        { extend:"csv",   className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-file-csv me-1"></i>CSV' },
+        { extend:"excel", className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-file-excel me-1"></i>Excel' },
+        { extend:"print", className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-print me-1"></i>Print' },
       ],
-      language: { search: "", searchPlaceholder: "Search records..." },
+      language: { search: "", searchPlaceholder: "Search records...", emptyTable: "Upload an Excel file to see records here." },
     });
   }
+
   function applyFilters() {
+    if (!table) return;
     const search = document.getElementById("filterSearch").value;
     const date = document.getElementById("filterDate").value;
     const month = document.getElementById("filterMonth").value;
     const year = document.getElementById("filterYear").value;
     const from = document.getElementById("filterFrom").value;
     const to = document.getElementById("filterTo").value;
+    const cols = dataset?.columns || [];
+    const dateIdx = dataset?.dateKey ? cols.indexOf(dataset.dateKey) : -1;
     $.fn.dataTable.ext.search.pop();
     $.fn.dataTable.ext.search.push((s, row) => {
-      const d = row[0];
+      if (dateIdx < 0) return true;
+      const d = row[dateIdx]; if (!d) return !(date||month||year||from||to);
       if (date && d !== date) return false;
       if (month && !d.startsWith(month)) return false;
       if (year && !d.startsWith(year)) return false;
@@ -303,25 +374,42 @@ window.NARL = (function () {
     ["filterSearch","filterDate","filterWeek","filterMonth","filterYear","filterFrom","filterTo"]
       .forEach(id => { const el=document.getElementById(id); if(el) el.value=""; });
     $.fn.dataTable.ext.search.pop();
-    table.search("").draw();
+    table?.search("").draw();
     toast("Filters reset", "secondary");
   }
 
-  // ---------- Excel upload ----------
-  let parsedUpload = null; // { fileName, sheetName, columns, rows }
+  // Refresh year filter options from dataset
+  function refreshYearFilter() {
+    const sel = document.getElementById("filterYear"); if (!sel) return;
+    const years = new Set();
+    if (dataset?.dateKey) for (const r of dataset.rows) {
+      const d = parseRowDate(r[dataset.dateKey]); if (d) years.add(d.getFullYear());
+    }
+    const list = [...years].sort((a,b)=>b-a);
+    sel.innerHTML = `<option value="">All</option>` + list.map(y => `<option>${y}</option>`).join("");
+  }
 
+  // ---------- Dataset apply ----------
+  function applyDataset(next, { persist = true, silent = false } = {}) {
+    dataset = next;
+    if (persist) saveDataset();
+    updateKPIs();
+    buildCharts();
+    rebuildTable();
+    refreshYearFilter();
+    if (!silent) toast(`Dashboard updated from ${next.fileName} (${next.rows.length} rows)`, "success");
+  }
+
+  // ---------- Excel upload ----------
+  let parsedUpload = null;
   function renderPreview() {
     const thead = document.querySelector("#uploadPreview thead");
     const tbody = document.querySelector("#uploadPreview tbody");
     if (!parsedUpload) { thead.innerHTML = ""; tbody.innerHTML = ""; return; }
-    thead.innerHTML = `<tr>${parsedUpload.columns.map(c => `<th>${escapeHtml(String(c))}</th>`).join("")}</tr>`;
-    const preview = parsedUpload.rows.slice(0, 50);
-    tbody.innerHTML = preview.map(r =>
-      `<tr>${parsedUpload.columns.map(c => `<td>${escapeHtml(String(r[c] ?? ""))}</td>`).join("")}</tr>`
+    thead.innerHTML = `<tr>${parsedUpload.columns.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr>`;
+    tbody.innerHTML = parsedUpload.rows.slice(0, 50).map(r =>
+      `<tr>${parsedUpload.columns.map(c => `<td>${escapeHtml(r[c] ?? "")}</td>`).join("")}</tr>`
     ).join("");
-  }
-  function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
   }
 
   function handleFile(file) {
@@ -330,18 +418,26 @@ window.NARL = (function () {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true });
         const sheetName = wb.SheetNames[0];
         const sheet = wb.Sheets[sheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: true });
         const columns = rows.length ? Object.keys(rows[0]) : [];
+        // Normalize Date instances to ISO so JSON storage works
+        for (const r of rows) for (const c of columns) {
+          if (r[c] instanceof Date) r[c] = toISO(r[c]);
+        }
         parsedUpload = { fileName: file.name, sheetName, columns, rows };
         document.getElementById("uploadMeta").classList.remove("d-none");
         document.getElementById("uploadFileName").textContent = file.name;
         document.getElementById("uploadFileInfo").textContent =
           `${sheetName} · ${rows.length.toLocaleString()} rows · ${columns.length} columns · showing first 50`;
         renderPreview();
-        toast(`Parsed ${rows.length} rows from ${file.name}`, "success");
+        // Apply to dashboard immediately
+        const dk = detectDateKey(columns, rows);
+        applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk });
+        // Switch to dashboard so user sees the result
+        showSection("dashboard");
       } catch (err) {
         console.error(err);
         toast("Could not read file. Make sure it's a valid Excel/CSV.", "danger");
@@ -353,9 +449,8 @@ window.NARL = (function () {
   async function saveUploadToServer() {
     if (!parsedUpload) return;
     const supa = getSb();
-    const localSession = getLocalAdminSession();
-    if (localSession) {
-      toast("Demo admin mode: upload preview works, but cloud saving needs backend login.", "info");
+    if (getLocalAdminSession()) {
+      toast("Demo admin mode: dataset is saved locally in your browser.", "info");
       return;
     }
     const { data: { user } } = await supa.auth.getUser();
@@ -368,7 +463,7 @@ window.NARL = (function () {
       sheet_name: parsedUpload.sheetName,
       row_count: parsedUpload.rows.length,
       columns: parsedUpload.columns,
-      rows: parsedUpload.rows.slice(0, 5000), // cap to keep payload sane
+      rows: parsedUpload.rows.slice(0, 5000),
     });
     spinner.classList.add("d-none");
     if (error) { toast("Save failed: " + error.message, "danger"); return; }
@@ -378,40 +473,45 @@ window.NARL = (function () {
 
   async function loadUploadHistory() {
     const supa = getSb();
-    const list = document.getElementById("uploadHistory");
-    if (!list) return;
+    const list = document.getElementById("uploadHistory"); if (!list) return;
     if (getLocalAdminSession()) {
-      list.innerHTML = `<li class="text-muted small text-center py-3">Backend fetch unavailable in this browser. Sign in again later to view saved uploads.</li>`;
+      list.innerHTML = `<li class="text-muted small text-center py-3">Demo admin: uploads kept locally in this browser.</li>`;
       return;
     }
-    let data = null;
-    let error = null;
+    let data = null, error = null;
     try {
       const result = await supa.from("excel_uploads")
-        .select("id, file_name, sheet_name, row_count, created_at")
-        .order("created_at", { ascending: false })
-        .limit(10);
-      data = result.data;
-      error = result.error;
-    } catch (err) {
-      error = err;
-    }
+        .select("id, file_name, sheet_name, row_count, columns, rows, created_at")
+        .order("created_at", { ascending: false }).limit(10);
+      data = result.data; error = result.error;
+    } catch (err) { error = err; }
     if (error) { list.innerHTML = `<li class="text-danger small text-center py-3">${error.message}</li>`; return; }
     if (!data?.length) { list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`; return; }
     list.innerHTML = data.map(u => `
       <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
-        <div>
+        <div style="cursor:pointer" data-load="${u.id}">
           <div class="fw-semibold small">${escapeHtml(u.file_name)}</div>
           <small class="text-muted">${escapeHtml(u.sheet_name || "")} · ${u.row_count} rows · ${new Date(u.created_at).toLocaleString()}</small>
         </div>
-        <button class="btn btn-sm btn-link text-danger" data-delete="${u.id}" aria-label="Delete"><i class="fa-regular fa-trash-can"></i></button>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-link" data-load="${u.id}" title="Load"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+          <button class="btn btn-sm btn-link text-danger" data-delete="${u.id}" aria-label="Delete"><i class="fa-regular fa-trash-can"></i></button>
+        </div>
       </li>`).join("");
     list.querySelectorAll("[data-delete]").forEach(b => {
-      b.addEventListener("click", async () => {
-        const id = b.dataset.delete;
-        const { error } = await supa.from("excel_uploads").delete().eq("id", id);
-        if (error) toast(error.message, "danger");
-        else { toast("Deleted", "secondary"); loadUploadHistory(); }
+      b.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
+        if (error) toast(error.message, "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
+      });
+    });
+    list.querySelectorAll("[data-load]").forEach(b => {
+      b.addEventListener("click", () => {
+        const row = data.find(x => x.id === b.dataset.load); if (!row) return;
+        const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
+        const dk = detectDateKey(columns, rows);
+        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk });
+        showSection("dashboard");
       });
     });
   }
@@ -433,38 +533,34 @@ window.NARL = (function () {
     loadUploadHistory();
   }
 
-  // ---------- Section navigation ----------
+  // ---------- Section nav ----------
   function showSection(name) {
     document.querySelectorAll(".app-section").forEach(s => s.classList.add("d-none"));
     document.getElementById("section-" + name)?.classList.remove("d-none");
-    document.querySelectorAll(".sidebar-nav .nav-link").forEach(l => {
-      l.classList.toggle("active", l.dataset.section === name);
-    });
+    document.querySelectorAll(".sidebar-nav .nav-link").forEach(l => l.classList.toggle("active", l.dataset.section === name));
     if (window.innerWidth < 992) document.getElementById("sidebar")?.classList.remove("show");
   }
 
-  // ---------- Dashboard ----------
+  // ---------- Dashboard init ----------
   async function initDashboard() {
     initTheme();
     const supa = getSb();
-
-    // Session guard
     const { data: { session } } = await supa.auth.getSession();
     const localSession = getLocalAdminSession();
     if (!session && !localSession) { window.location.replace("login.html"); return; }
     document.getElementById("userEmail").textContent = session?.user?.email || localSession.user.email;
 
     setTimeout(() => document.getElementById("pageLoader")?.classList.add("hidden"), 300);
-
     const td = document.getElementById("todayDate");
     if (td) td.textContent = new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"short",day:"numeric"});
 
-    animateCounters();
-    initTable();
-    buildCharts();
+    // Restore last uploaded dataset (silent), else empty state
+    const restored = loadDataset();
+    if (restored) applyDataset(restored, { persist: false, silent: true });
+    else { updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); }
+
     initUpload();
 
-    // Sidebar toggle
     document.getElementById("sidebarToggle")?.addEventListener("click", () => {
       const sb = document.getElementById("sidebar");
       const mw = document.getElementById("mainWrapper");
@@ -472,7 +568,6 @@ window.NARL = (function () {
       else { sb.classList.toggle("collapsed"); mw.classList.toggle("expanded"); }
     });
 
-    // Theme
     document.getElementById("themeToggle")?.addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme") || "light";
       applyTheme(cur === "dark" ? "light" : "dark"); buildCharts();
@@ -481,16 +576,13 @@ window.NARL = (function () {
       applyTheme(e.target.checked ? "dark" : "light"); buildCharts();
     });
 
-    // Nav
     document.querySelectorAll("[data-section]").forEach(link => {
       link.addEventListener("click", (e) => { e.preventDefault(); showSection(link.dataset.section); });
     });
 
-    // Filters
     document.getElementById("applyFilters")?.addEventListener("click", applyFilters);
     document.getElementById("resetFilters")?.addEventListener("click", resetFilters);
 
-    // Logout
     const doLogout = async (e) => {
       e?.preventDefault();
       clearLocalAdminSession();
@@ -500,7 +592,6 @@ window.NARL = (function () {
     document.getElementById("logoutLink")?.addEventListener("click", doLogout);
     document.getElementById("logoutDropdown")?.addEventListener("click", doLogout);
 
-    // React to auth changes (e.g. token expired in another tab)
     supa.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") window.location.replace("login.html");
     });
