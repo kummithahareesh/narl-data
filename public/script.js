@@ -32,10 +32,11 @@ window.NARL = (function () {
     const container = document.getElementById("toastContainer"); if (!container) return;
     const id = "t" + Date.now() + Math.random().toString(36).slice(2, 6);
     const colors = { primary:"bg-primary", success:"bg-success", danger:"bg-danger", warning:"bg-warning text-dark", info:"bg-info text-dark", secondary:"bg-secondary" };
+    const safe = String(message ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     container.insertAdjacentHTML("beforeend", `
       <div id="${id}" class="toast align-items-center text-white ${colors[variant] || colors.primary} border-0" role="alert">
         <div class="d-flex">
-          <div class="toast-body">${message}</div>
+          <div class="toast-body">${safe}</div>
           <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>
       </div>`);
@@ -97,7 +98,7 @@ window.NARL = (function () {
           setTimeout(() => window.location.replace("index.html"), 500);
           return;
         }
-        toast(error.message || "Invalid credentials", "danger"); return;
+        toast(friendlyError(error, "Invalid email or password."), "danger"); return;
       }
       toast("Welcome back! Redirecting…", "success");
       setTimeout(() => window.location.replace("index.html"), 500);
@@ -118,7 +119,7 @@ window.NARL = (function () {
       spinner.classList.remove("d-none");
       const { data, error } = await supa.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/login.html", data: { full_name: fullName } } });
       spinner.classList.add("d-none");
-      if (error) { toast(error.message, "danger"); return; }
+      if (error) { toast(friendlyError(error, "Couldn't create your account. Please try again."), "danger"); return; }
       if (data.session) { toast("Account created! Redirecting…", "success"); setTimeout(() => window.location.replace("index.html"), 500); }
       else { toast("Check your email to confirm your account.", "info"); setTimeout(() => window.location.replace("login.html"), 1500); }
     });
@@ -132,6 +133,12 @@ window.NARL = (function () {
 
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  }
+
+  // Map backend errors to safe, generic user messages; log details to console only.
+  function friendlyError(err, fallback = "Something went wrong. Please try again.") {
+    if (err) { try { console.error("[NARL]", err); } catch {} }
+    return fallback;
   }
 
   // Parse many date shapes (Excel "01-04-2024", "2024-04-01", Date obj, Excel serial, etc.)
@@ -466,7 +473,7 @@ window.NARL = (function () {
       rows: parsedUpload.rows.slice(0, 5000),
     });
     spinner.classList.add("d-none");
-    if (error) { toast("Save failed: " + error.message, "danger"); return; }
+    if (error) { toast(friendlyError(error, "Couldn't save your upload. Please try again."), "danger"); return; }
     toast("Saved to your account ✓", "success");
     await loadUploadHistory();
   }
@@ -485,7 +492,7 @@ window.NARL = (function () {
         .order("created_at", { ascending: false }).limit(10);
       data = result.data; error = result.error;
     } catch (err) { error = err; }
-    if (error) { list.innerHTML = `<li class="text-danger small text-center py-3">${error.message}</li>`; return; }
+    if (error) { friendlyError(error); list.innerHTML = `<li class="text-danger small text-center py-3">Couldn't load your upload history.</li>`; return; }
     if (!data?.length) { list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`; return; }
     list.innerHTML = data.map(u => `
       <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
@@ -502,7 +509,7 @@ window.NARL = (function () {
       b.addEventListener("click", async (e) => {
         e.stopPropagation();
         const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
-        if (error) toast(error.message, "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
+        if (error) toast(friendlyError(error, "Couldn't delete that upload."), "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
       });
     });
     list.querySelectorAll("[data-load]").forEach(b => {
