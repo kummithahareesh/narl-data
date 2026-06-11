@@ -492,7 +492,7 @@ window.NARL = (function () {
         .order("created_at", { ascending: false }).limit(10);
       data = result.data; error = result.error;
     } catch (err) { error = err; }
-    if (error) { list.innerHTML = `<li class="text-danger small text-center py-3">${error.message}</li>`; return; }
+    if (error) { friendlyError(error); list.innerHTML = `<li class="text-danger small text-center py-3">Couldn't load your upload history.</li>`; return; }
     if (!data?.length) { list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`; return; }
     list.innerHTML = data.map(u => `
       <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
