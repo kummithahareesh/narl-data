@@ -32,10 +32,11 @@ window.NARL = (function () {
     const container = document.getElementById("toastContainer"); if (!container) return;
     const id = "t" + Date.now() + Math.random().toString(36).slice(2, 6);
     const colors = { primary:"bg-primary", success:"bg-success", danger:"bg-danger", warning:"bg-warning text-dark", info:"bg-info text-dark", secondary:"bg-secondary" };
+    const safe = String(message ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     container.insertAdjacentHTML("beforeend", `
       <div id="${id}" class="toast align-items-center text-white ${colors[variant] || colors.primary} border-0" role="alert">
         <div class="d-flex">
-          <div class="toast-body">${message}</div>
+          <div class="toast-body">${safe}</div>
           <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
         </div>
       </div>`);
