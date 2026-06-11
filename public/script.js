@@ -509,7 +509,7 @@ window.NARL = (function () {
       b.addEventListener("click", async (e) => {
         e.stopPropagation();
         const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
-        if (error) toast(error.message, "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
+        if (error) toast(friendlyError(error, "Couldn't delete that upload."), "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
       });
     });
     list.querySelectorAll("[data-load]").forEach(b => {
