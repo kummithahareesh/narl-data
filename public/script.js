@@ -135,6 +135,12 @@ window.NARL = (function () {
     return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
   }
 
+  // Map backend errors to safe, generic user messages; log details to console only.
+  function friendlyError(err, fallback = "Something went wrong. Please try again.") {
+    if (err) { try { console.error("[NARL]", err); } catch {} }
+    return fallback;
+  }
+
   // Parse many date shapes (Excel "01-04-2024", "2024-04-01", Date obj, Excel serial, etc.)
   function parseRowDate(v) {
     if (v == null || v === "") return null;
