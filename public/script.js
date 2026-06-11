@@ -408,6 +408,12 @@ window.NARL = (function () {
       ],
       language: { search: "", searchPlaceholder: "Search records...", emptyTable: "Upload an Excel file to see records here." },
     });
+    // Click a row -> open insight modal with related pie/bar chart
+    $(tableEl).off("click.rowdetail").on("click.rowdetail", "tbody tr", function () {
+      const rowData = table.row(this).data(); if (!rowData) return;
+      const obj = {}; cols.forEach((c, i) => obj[c] = rowData[i]);
+      openRowDetail(obj);
+    });
   }
 
   function applyFilters() {
