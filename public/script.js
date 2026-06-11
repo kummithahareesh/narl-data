@@ -473,7 +473,7 @@ window.NARL = (function () {
       rows: parsedUpload.rows.slice(0, 5000),
     });
     spinner.classList.add("d-none");
-    if (error) { toast("Save failed: " + error.message, "danger"); return; }
+    if (error) { toast(friendlyError(error, "Couldn't save your upload. Please try again."), "danger"); return; }
     toast("Saved to your account ✓", "success");
     await loadUploadHistory();
   }
