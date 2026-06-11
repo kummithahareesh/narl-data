@@ -98,7 +98,7 @@ window.NARL = (function () {
           setTimeout(() => window.location.replace("index.html"), 500);
           return;
         }
-        toast(error.message || "Invalid credentials", "danger"); return;
+        toast(friendlyError(error, "Invalid email or password."), "danger"); return;
       }
       toast("Welcome back! Redirecting…", "success");
       setTimeout(() => window.location.replace("index.html"), 500);
