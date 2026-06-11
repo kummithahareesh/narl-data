@@ -289,35 +289,92 @@ window.NARL = (function () {
       });
     });
 
-    mk("lineChart", "line",
-      { labels: years.map(String), datasets: [{ label: "Records", data: yearly, borderColor: "#8b5cf6", backgroundColor: "rgba(139,92,246,.15)", fill: true, tension: .4, pointBackgroundColor: "#8b5cf6", pointRadius: 5 }] },
-      { plugins: { legend: { display: false } } });
+    // Yearly: always bar (user request — year data => bar chart)
+    mk("lineChart", "bar",
+      { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false }] },
+      { plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" } } });
 
-    // Pie from first detected categorical
-    const cat1 = catKeys[0];
-    if (cat1) {
-      const grp = groupBy(rows, r => r[cat1] ?? "—");
-      const labels = [...grp.keys()].map(String);
-      const data = labels.map(l => grp.get(l));
+    // Pie/Doughnut OR Bar — pick dynamically by cardinality.
+    // Small variety => pie/doughnut. Large variety (e.g. many months/categories) => bar.
+    const buildCatChart = (canvasId, key, kind) => {
+      if (!key) return;
+      const grp = groupBy(rows, r => r[key] ?? "—");
+      let labels = [...grp.keys()].map(String);
+      let data = labels.map(l => grp.get(l));
+      if (labels.length > 20) {
+        const pairs = labels.map((l,i)=>[l,data[i]]).sort((a,b)=>b[1]-a[1]);
+        const top = pairs.slice(0,10);
+        const other = pairs.slice(10).reduce((a,[,v])=>a+v,0);
+        labels = [...top.map(p=>p[0]), "Other"];
+        data = [...top.map(p=>p[1]), other];
+      }
+      const type = labels.length > 8 ? "bar" : kind;
+      const colors = labels.map((_, i) => PALETTE[(i + (kind==="doughnut"?3:0)) % PALETTE.length]);
+      if (type === "bar") {
+        mk(canvasId, "bar",
+          { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6 }] },
+          { indexAxis: labels.length > 6 ? "y" : "x", plugins: { legend: { display:false }, title: { display:true, text: `${key} (bar — high variety)` } } });
+      } else {
+        mk(canvasId, kind,
+          { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+          { ...(kind==="doughnut"?{cutout:"65%"}:{}), plugins: { legend: { position: "bottom" }, title: { display:true, text: key } } });
+      }
+    };
+    buildCatChart("pieChart", catKeys[0], "pie");
+    buildCatChart("miniPieChart", catKeys[0], "pie");
+    buildCatChart("doughnutChart", catKeys[1] || catKeys[0], "doughnut");
+  }
+
+  // ---------- Row detail modal (click a row -> pie/bar of related data) ----------
+  let rowDetailChartRef = null;
+  function openRowDetail(rowObj) {
+    const cols = dataset?.columns || [];
+    const fields = document.getElementById("rowDetailFields");
+    const hint = document.getElementById("rowDetailChartHint");
+    if (!fields || !rowObj) return;
+    fields.innerHTML = cols.map(c => `<tr><th class="text-muted small" style="width:40%">${escapeHtml(c)}</th><td class="small">${escapeHtml(rowObj[c] ?? "")}</td></tr>`).join("");
+
+    const catKeys = detectCategoricalKeys(cols, dataset.rows);
+    const dk = dataset?.dateKey;
+    const primaryCat = catKeys[0];
+    const secondaryCat = catKeys.find(c => c !== primaryCat);
+    let labels = [], data = [], grpKey = "", filterDesc = "";
+    if (primaryCat && rowObj[primaryCat] != null) {
+      const match = dataset.rows.filter(r => String(r[primaryCat]) === String(rowObj[primaryCat]));
+      filterDesc = `${primaryCat} = "${rowObj[primaryCat]}" · ${match.length} records`;
+      if (secondaryCat) {
+        const g = groupBy(match, r => r[secondaryCat] ?? "—");
+        labels = [...g.keys()].map(String); data = labels.map(l => g.get(l)); grpKey = secondaryCat;
+      } else if (dk) {
+        const g = groupBy(match, r => { const d = parseRowDate(r[dk]); return d ? d.getFullYear() : null; });
+        const ks = [...g.keys()].filter(k=>k!=null).sort();
+        labels = ks.map(String); data = ks.map(k => g.get(k)); grpKey = "Year";
+      }
+    }
+    // Year breakdown => bar; small => pie; large => bar
+    let chartType = "pie";
+    if (grpKey === "Year") chartType = "bar";
+    else if (labels.length > 8) chartType = "bar";
+    if (!labels.length) {
+      const nums = cols.map(c => [c, Number(rowObj[c])]).filter(([,v]) => Number.isFinite(v) && v !== 0);
+      if (nums.length >= 2) { labels = nums.map(n=>n[0]); data = nums.map(n=>n[1]); grpKey = "Values"; chartType = "pie"; filterDesc = "Numeric values in this record"; }
+    }
+    hint.textContent = labels.length ? `${chartType.toUpperCase()} · grouped by ${grpKey} · ${filterDesc}` : "No related breakdown available for this row.";
+
+    const ctx = document.getElementById("rowDetailChart");
+    if (rowDetailChartRef) { try { rowDetailChartRef.destroy(); } catch {} rowDetailChartRef = null; }
+    if (labels.length) {
       const colors = labels.map((_, i) => PALETTE[i % PALETTE.length]);
-      mk("pieChart", "pie",
-        { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
-        { plugins: { legend: { position: "bottom" }, title: { display: true, text: cat1 } } });
-      mk("miniPieChart", "pie",
-        { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
-        { plugins: { legend: { position: "bottom" }, title: { display: true, text: cat1 } } });
+      rowDetailChartRef = new Chart(ctx.getContext("2d"), {
+        type: chartType,
+        data: chartType === "bar"
+          ? { labels, datasets: [{ label: grpKey, data, backgroundColor: colors, borderRadius: 6 }] }
+          : { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", display: chartType !== "bar" }, title: { display: true, text: grpKey } } }
+      });
     }
-    // Doughnut from second detected categorical
-    const cat2 = catKeys[1] || catKeys[0];
-    if (cat2) {
-      const grp = groupBy(rows, r => r[cat2] ?? "—");
-      const labels = [...grp.keys()].map(String);
-      const data = labels.map(l => grp.get(l));
-      const colors = labels.map((_, i) => PALETTE[(i + 3) % PALETTE.length]);
-      mk("doughnutChart", "doughnut",
-        { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
-        { cutout: "65%", plugins: { legend: { position: "bottom" }, title: { display: true, text: cat2 } } });
-    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("rowDetailModal")).show();
   }
 
   // ---------- Records table (dynamic columns) ----------
