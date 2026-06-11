@@ -119,7 +119,7 @@ window.NARL = (function () {
       spinner.classList.remove("d-none");
       const { data, error } = await supa.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/login.html", data: { full_name: fullName } } });
       spinner.classList.add("d-none");
-      if (error) { toast(error.message, "danger"); return; }
+      if (error) { toast(friendlyError(error, "Couldn't create your account. Please try again."), "danger"); return; }
       if (data.session) { toast("Account created! Redirecting…", "success"); setTimeout(() => window.location.replace("index.html"), 500); }
       else { toast("Check your email to confirm your account.", "info"); setTimeout(() => window.location.replace("login.html"), 1500); }
     });
