@@ -583,8 +583,17 @@ window.NARL = (function () {
     list.querySelectorAll("[data-delete]").forEach(b => {
       b.addEventListener("click", async (e) => {
         e.stopPropagation();
+        const row = data.find(x => x.id === b.dataset.delete);
+        const label = row ? `"${row.file_name}"` : "this upload";
+        if (!window.confirm(`Delete ${label}? This can't be undone.`)) return;
         const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
-        if (error) toast(friendlyError(error, "Couldn't delete that upload."), "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
+        if (error) { toast(friendlyError(error, "Couldn't delete that upload."), "danger"); return; }
+        // If the deleted upload is the one currently shown, clear the local copy too.
+        if (row && dataset && dataset.fileName === row.file_name && dataset.sheetName === (row.sheet_name || "")) {
+          clearDataset();
+        }
+        toast("Deleted", "secondary");
+        loadUploadHistory();
       });
     });
     list.querySelectorAll("[data-load]").forEach(b => {
