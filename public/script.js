@@ -198,13 +198,25 @@ window.NARL = (function () {
 
   function saveDataset() {
     if (!dataset) { localStorage.removeItem(DATASET_KEY); return; }
-    try {
-      const slim = { ...dataset, rows: dataset.rows.slice(0, 5000) };
-      localStorage.setItem(DATASET_KEY, JSON.stringify(slim));
-    } catch (e) { /* quota — ignore */ }
+    // Persist the FULL dataset so the user's upload survives reloads, browser
+    // restarts and offline use. Only the user's explicit delete removes it.
+    const tryStore = (rows) => {
+      const payload = JSON.stringify({ ...dataset, rows, savedAt: Date.now() });
+      localStorage.setItem(DATASET_KEY, payload);
+    };
+    try { tryStore(dataset.rows); return; } catch (_) { /* fall through */ }
+    // Quota exceeded — progressively shrink instead of silently dropping.
+    const tiers = [50000, 25000, 10000, 5000, 2000];
+    for (const n of tiers) {
+      try { tryStore(dataset.rows.slice(0, n)); return; } catch (_) { /* try smaller */ }
+    }
   }
   function loadDataset() {
     try { const r = localStorage.getItem(DATASET_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
+  }
+  function clearDataset() {
+    dataset = null;
+    localStorage.removeItem(DATASET_KEY);
   }
 
   // ---------- KPI counters ----------
@@ -571,8 +583,17 @@ window.NARL = (function () {
     list.querySelectorAll("[data-delete]").forEach(b => {
       b.addEventListener("click", async (e) => {
         e.stopPropagation();
+        const row = data.find(x => x.id === b.dataset.delete);
+        const label = row ? `"${row.file_name}"` : "this upload";
+        if (!window.confirm(`Delete ${label}? This can't be undone.`)) return;
         const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
-        if (error) toast(friendlyError(error, "Couldn't delete that upload."), "danger"); else { toast("Deleted", "secondary"); loadUploadHistory(); }
+        if (error) { toast(friendlyError(error, "Couldn't delete that upload."), "danger"); return; }
+        // If the deleted upload is the one currently shown, clear the local copy too.
+        if (row && dataset && dataset.fileName === row.file_name && dataset.sheetName === (row.sheet_name || "")) {
+          clearDataset();
+        }
+        toast("Deleted", "secondary");
+        loadUploadHistory();
       });
     });
     list.querySelectorAll("[data-load]").forEach(b => {
