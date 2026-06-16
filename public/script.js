@@ -331,35 +331,97 @@ window.NARL = (function () {
       { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false }] },
       { plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" } } });
 
-    // Pie/Doughnut OR Bar — pick dynamically by cardinality.
-    // Small variety => pie/doughnut. Large variety (e.g. many months/categories) => bar.
-    const buildCatChart = (canvasId, key, kind) => {
-      if (!key) return;
+    // EXP TYPE → vertical bar (clickable to drill into that type)
+    const expKey = getExpTypeKey();
+    const statusKey = getStatusKey();
+    const buildBarChart = (canvasId, key, { onClick } = {}) => {
+      const el = document.getElementById(canvasId);
+      if (!el || !key) return;
       const grp = groupBy(rows, r => r[key] ?? "—");
       let labels = [...grp.keys()].map(String);
       let data = labels.map(l => grp.get(l));
       if (labels.length > 20) {
         const pairs = labels.map((l,i)=>[l,data[i]]).sort((a,b)=>b[1]-a[1]);
-        const top = pairs.slice(0,10);
-        const other = pairs.slice(10).reduce((a,[,v])=>a+v,0);
+        const top = pairs.slice(0,15);
+        const other = pairs.slice(15).reduce((a,[,v])=>a+v,0);
         labels = [...top.map(p=>p[0]), "Other"];
         data = [...top.map(p=>p[1]), other];
       }
-      const type = labels.length > 8 ? "bar" : kind;
-      const colors = labels.map((_, i) => PALETTE[(i + (kind==="doughnut"?3:0)) % PALETTE.length]);
-      if (type === "bar") {
-        mk(canvasId, "bar",
-          { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6 }] },
-          { indexAxis: labels.length > 6 ? "y" : "x", plugins: { legend: { display:false }, title: { display:true, text: `${key} (bar — high variety)` } } });
-      } else {
-        mk(canvasId, kind,
-          { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
-          { ...(kind==="doughnut"?{cutout:"65%"}:{}), plugins: { legend: { position: "bottom" }, title: { display:true, text: key } } });
-      }
+      const colors = labels.map((_, i) => PALETTE[i % PALETTE.length]);
+      chartRefs[canvasId] = new Chart(el.getContext("2d"), {
+        type: "bar",
+        data: { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6, borderSkipped: false }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          indexAxis: labels.length > 8 ? "y" : "x",
+          plugins: { legend: { display: false }, title: { display: true, text: key } },
+          onClick: onClick ? (evt, elements) => {
+            if (!elements?.length) return;
+            const label = labels[elements[0].index];
+            if (label && label !== "Other") onClick(label);
+          } : undefined,
+        }
+      });
     };
-    buildCatChart("pieChart", catKeys[0], "pie");
-    buildCatChart("miniPieChart", catKeys[0], "pie");
-    buildCatChart("doughnutChart", catKeys[1] || catKeys[0], "doughnut");
+
+    // Status overview: vertical bar, optionally filtered by selected EXP type
+    const statusSel = document.getElementById("statusExpFilter");
+    const selectedExpForStatus = statusSel?.value || "";
+    const statusRows = selectedExpForStatus && expKey
+      ? rows.filter(r => String(r[expKey]) === selectedExpForStatus) : rows;
+    const statusGrp = statusKey ? groupBy(statusRows, r => r[statusKey] ?? "—") : new Map();
+    const sLabels = [...statusGrp.keys()].map(String);
+    const sData = sLabels.map(l => statusGrp.get(l));
+    const sEl = document.getElementById("doughnutChart");
+    if (sEl) {
+      chartRefs.doughnutChart = new Chart(sEl.getContext("2d"), {
+        type: "bar",
+        data: { labels: sLabels, datasets: [{ label: statusKey || "Status", data: sData, backgroundColor: sLabels.map((_,i)=>PALETTE[(i+3)%PALETTE.length]), borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: "x",
+          plugins: { legend: { display:false }, title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus}` : (statusKey || "Status") } } }
+      });
+    }
+
+    const drillExp = (label) => openExpTypeDetail(label);
+    buildBarChart("pieChart", expKey, { onClick: drillExp });
+    buildBarChart("miniCatChart", expKey, { onClick: drillExp });
+
+    // Populate EXP TYPE search datalist + status filter dropdown
+    const dl = document.getElementById("expTypeList");
+    if (dl && expKey) dl.innerHTML = uniqueValues(expKey).map(v => `<option value="${escapeHtml(v)}"></option>`).join("");
+    if (statusSel && expKey) {
+      const cur = statusSel.value;
+      statusSel.innerHTML = `<option value="">All EXP Types</option>` + uniqueValues(expKey).map(v => `<option ${v===cur?"selected":""}>${escapeHtml(v)}</option>`).join("");
+    }
+  }
+
+  // Open detail modal for a selected EXP TYPE — shows all rows + breakdown
+  function openExpTypeDetail(expValue) {
+    const expKey = getExpTypeKey(); if (!expKey) return;
+    const match = (dataset?.rows || []).filter(r => String(r[expKey]) === String(expValue));
+    const statusKey = getStatusKey();
+    const grp = statusKey ? groupBy(match, r => r[statusKey] ?? "—") : new Map();
+    const labels = [...grp.keys()].map(String);
+    const data = labels.map(l => grp.get(l));
+    document.getElementById("rowDetailTitle").innerHTML =
+      `<i class="fa-solid fa-chart-column me-2"></i>${escapeHtml(expKey)}: ${escapeHtml(expValue)} (${match.length} records)`;
+    const fields = document.getElementById("rowDetailFields");
+    const cols = dataset.columns;
+    fields.innerHTML = match.slice(0, 200).map((r, i) =>
+      `<tr><th class="text-muted small" style="width:60px">#${i+1}</th><td class="small">${cols.map(c => `<div><span class="text-muted">${escapeHtml(c)}:</span> ${escapeHtml(r[c] ?? "")}</div>`).join("")}</td></tr>`
+    ).join("") || `<tr><td class="text-muted small">No matching records.</td></tr>`;
+    document.getElementById("rowDetailChartHint").textContent =
+      labels.length ? `Status breakdown for ${expValue}` : "No status breakdown available.";
+    const ctx = document.getElementById("rowDetailChart");
+    if (rowDetailChartRef) { try { rowDetailChartRef.destroy(); } catch {} rowDetailChartRef = null; }
+    if (labels.length) {
+      rowDetailChartRef = new Chart(ctx.getContext("2d"), {
+        type: "bar",
+        data: { labels, datasets: [{ label: statusKey || "Status", data, backgroundColor: labels.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display:false }, title: { display:true, text: statusKey || "Status" } } }
+      });
+    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("rowDetailModal")).show();
   }
 
   // ---------- Row detail modal (click a row -> pie/bar of related data) ----------
