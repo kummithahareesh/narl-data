@@ -801,6 +801,14 @@ window.NARL = (function () {
     document.getElementById("applyFilters")?.addEventListener("click", applyFilters);
     document.getElementById("resetFilters")?.addEventListener("click", resetFilters);
 
+    // Live filter as user picks/types an EXP TYPE
+    const fs = document.getElementById("filterSearch");
+    fs?.addEventListener("input", () => { applyFilters(); });
+    fs?.addEventListener("change", () => { applyFilters(); });
+
+    // Status overview EXP-type filter
+    document.getElementById("statusExpFilter")?.addEventListener("change", () => buildCharts());
+
     const doLogout = async (e) => {
       e?.preventDefault();
       clearLocalAdminSession();
