@@ -768,7 +768,7 @@ window.NARL = (function () {
     if (!session && !localSession) { window.location.replace("login.html"); return; }
     document.getElementById("userEmail").textContent = session?.user?.email || localSession.user.email;
 
-    setTimeout(() => document.getElementById("pageLoader")?.classList.add("hidden"), 300);
+    document.getElementById("pageLoader")?.classList.add("hidden");
     const td = document.getElementById("todayDate");
     if (td) td.textContent = new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"short",day:"numeric"});
 
