@@ -141,20 +141,18 @@
           </div>
           <div class="p-3">
             <div class="row g-3">
-              <div class="col-12 col-md-6 col-lg-4">
-                <label class="form-label small text-muted">Search</label>
+              <div class="col-12 col-md-6 col-lg-5">
+                <label class="form-label small text-muted">EXP Type</label>
                 <div class="search-input-wrap">
                   <i class="fa-solid fa-magnifying-glass"></i>
-                  <input type="text" id="filterSearch" class="form-control" placeholder="Search records..." />
+                  <input type="text" id="filterSearch" class="form-control" list="expTypeList" placeholder="Click to choose or type EXP Type..." autocomplete="off" />
+                  <datalist id="expTypeList"></datalist>
                 </div>
+                <small class="text-muted">Pick from list or type a value — stats below update for the selection.</small>
               </div>
               <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small text-muted">Specific Date</label>
                 <input type="date" id="filterDate" class="form-control" />
-              </div>
-              <div class="col-6 col-md-3 col-lg-2">
-                <label class="form-label small text-muted">Week</label>
-                <input type="week" id="filterWeek" class="form-control" />
               </div>
               <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small text-muted">Month</label>
@@ -164,9 +162,9 @@
                 <label class="form-label small text-muted">Year</label>
                 <select id="filterYear" class="form-select">
                   <option value="">All</option>
-                  <option>2026</option><option>2025</option><option>2024</option><option>2023</option>
                 </select>
               </div>
+              <input type="hidden" id="filterWeek" />
               <div class="col-12 col-lg-6">
                 <label class="form-label small text-muted">Date Range</label>
                 <div class="d-flex gap-2">
@@ -177,6 +175,16 @@
               <div class="col-12 col-lg-6 d-flex align-items-end gap-2">
                 <button class="btn btn-gradient flex-grow-1" id="applyFilters"><i class="fa-solid fa-filter me-2"></i>Apply Filters</button>
                 <button class="btn btn-outline-secondary" id="resetFilters"><i class="fa-solid fa-rotate-left"></i></button>
+              </div>
+            </div>
+
+            <!-- Selected EXP Type stats -->
+            <div id="expTypeStats" class="mt-3 d-none">
+              <div class="row g-2">
+                <div class="col-6 col-md-3"><div class="stat-card stat-1 p-2"><div><p class="stat-label mb-1">Selected Type</p><h6 class="stat-value m-0" id="expStatType">—</h6></div></div></div>
+                <div class="col-6 col-md-3"><div class="stat-card stat-2 p-2"><div><p class="stat-label mb-1">Records</p><h6 class="stat-value m-0" id="expStatCount">0</h6></div></div></div>
+                <div class="col-6 col-md-3"><div class="stat-card stat-3 p-2"><div><p class="stat-label mb-1">This Month</p><h6 class="stat-value m-0" id="expStatMonth">0</h6></div></div></div>
+                <div class="col-6 col-md-3"><div class="stat-card stat-4 p-2"><div><p class="stat-label mb-1">This Year</p><h6 class="stat-value m-0" id="expStatYear">0</h6></div></div></div>
               </div>
             </div>
           </div>
