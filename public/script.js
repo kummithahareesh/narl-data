@@ -696,19 +696,31 @@ window.NARL = (function () {
         </div>
       </li>`).join("");
     list.querySelectorAll("[data-delete]").forEach(b => {
-      b.addEventListener("click", async (e) => {
+      b.addEventListener("click", (e) => {
         e.stopPropagation();
         const row = data.find(x => x.id === b.dataset.delete);
-        const label = row ? `"${row.file_name}"` : "this upload";
-        if (!window.confirm(`Delete ${label}? This can't be undone.`)) return;
-        const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
-        if (error) { toast(friendlyError(error, "Couldn't delete that upload."), "danger"); return; }
-        // If the deleted upload is the one currently shown, clear the local copy too.
-        if (row && dataset && dataset.fileName === row.file_name && dataset.sheetName === (row.sheet_name || "")) {
-          clearDataset();
-        }
-        toast("Deleted", "secondary");
-        loadUploadHistory();
+        const label = row ? row.file_name : "this upload";
+        const modalEl = document.getElementById("confirmDeleteModal");
+        document.getElementById("confirmDeleteName").textContent = label;
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        const confirmBtn = document.getElementById("confirmDeleteBtn");
+        const onConfirm = async () => {
+          confirmBtn.removeEventListener("click", onConfirm);
+          confirmBtn.disabled = true;
+          const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
+          confirmBtn.disabled = false;
+          modal.hide();
+          if (error) { toast(friendlyError(error, "Couldn't delete that upload."), "danger"); return; }
+          if (row && dataset && dataset.fileName === row.file_name && dataset.sheetName === (row.sheet_name || "")) {
+            clearDataset();
+            updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter();
+          }
+          toast(`Deleted "${label}"`, "secondary");
+          loadUploadHistory();
+        };
+        confirmBtn.addEventListener("click", onConfirm);
+        modalEl.addEventListener("hidden.bs.modal", () => confirmBtn.removeEventListener("click", onConfirm), { once: true });
+        modal.show();
       });
     });
     list.querySelectorAll("[data-load]").forEach(b => {
