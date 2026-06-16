@@ -196,6 +196,31 @@ window.NARL = (function () {
     return cands.slice(0, 2).map(x => x.c);
   }
 
+  // Locate the EXP TYPE column (case/space insensitive). Falls back to first
+  // categorical column when the dataset doesn't use that exact name.
+  function getExpTypeKey() {
+    const cols = dataset?.columns || [];
+    const norm = s => String(s).toLowerCase().replace(/[^a-z]/g, "");
+    const exact = cols.find(c => norm(c) === "exptype");
+    if (exact) return exact;
+    const fuzzy = cols.find(c => /exp.*type|type.*exp/i.test(c));
+    if (fuzzy) return fuzzy;
+    return detectCategoricalKeys(cols, dataset?.rows || [])[0] || null;
+  }
+  function getStatusKey() {
+    const cols = dataset?.columns || [];
+    const s = cols.find(c => /status|state/i.test(c));
+    if (s) return s;
+    const cats = detectCategoricalKeys(cols, dataset?.rows || []);
+    return cats.find(c => c !== getExpTypeKey()) || cats[0] || null;
+  }
+  function uniqueValues(key) {
+    if (!key || !dataset?.rows) return [];
+    const s = new Set();
+    for (const r of dataset.rows) { const v = r[key]; if (v != null && v !== "") s.add(String(v)); }
+    return [...s].sort((a, b) => a.localeCompare(b));
+  }
+
   function saveDataset() {
     if (!dataset) { localStorage.removeItem(DATASET_KEY); return; }
     // Persist the FULL dataset so the user's upload survives reloads, browser
