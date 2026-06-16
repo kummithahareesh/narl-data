@@ -515,9 +515,26 @@ window.NARL = (function () {
     });
   }
 
+  function updateExpTypeStats(expValue) {
+    const wrap = document.getElementById("expTypeStats"); if (!wrap) return;
+    const expKey = getExpTypeKey();
+    if (!expValue || !expKey) { wrap.classList.add("d-none"); return; }
+    const match = (dataset?.rows || []).filter(r => String(r[expKey]) === String(expValue));
+    const dk = dataset?.dateKey; const now = new Date();
+    const ym = toISO(now).slice(0,7), y = String(now.getFullYear());
+    let m=0, yr=0;
+    if (dk) for (const r of match) { const d = parseRowDate(r[dk]); if (!d) continue;
+      const iso = toISO(d); if (iso.startsWith(ym)) m++; if (iso.startsWith(y)) yr++; }
+    document.getElementById("expStatType").textContent = expValue;
+    document.getElementById("expStatCount").textContent = match.length.toLocaleString();
+    document.getElementById("expStatMonth").textContent = m.toLocaleString();
+    document.getElementById("expStatYear").textContent = yr.toLocaleString();
+    wrap.classList.remove("d-none");
+  }
+
   function applyFilters() {
     if (!table) return;
-    const search = document.getElementById("filterSearch").value;
+    const search = document.getElementById("filterSearch").value.trim();
     const date = document.getElementById("filterDate").value;
     const month = document.getElementById("filterMonth").value;
     const year = document.getElementById("filterYear").value;
@@ -525,25 +542,36 @@ window.NARL = (function () {
     const to = document.getElementById("filterTo").value;
     const cols = dataset?.columns || [];
     const dateIdx = dataset?.dateKey ? cols.indexOf(dataset.dateKey) : -1;
+    const expKey = getExpTypeKey();
+    const expIdx = expKey ? cols.indexOf(expKey) : -1;
+    const expValues = uniqueValues(expKey);
+    const expExact = expValues.find(v => v.toLowerCase() === search.toLowerCase());
     $.fn.dataTable.ext.search.pop();
     $.fn.dataTable.ext.search.push((s, row) => {
-      if (dateIdx < 0) return true;
-      const d = row[dateIdx]; if (!d) return !(date||month||year||from||to);
-      if (date && d !== date) return false;
-      if (month && !d.startsWith(month)) return false;
-      if (year && !d.startsWith(year)) return false;
-      if (from && d < from) return false;
-      if (to && d > to) return false;
+      if (expIdx >= 0 && expExact && String(row[expIdx]) !== expExact) return false;
+      if (dateIdx >= 0) {
+        const d = row[dateIdx];
+        if (!d) { if (date||month||year||from||to) return false; }
+        else {
+          if (date && d !== date) return false;
+          if (month && !d.startsWith(month)) return false;
+          if (year && !d.startsWith(year)) return false;
+          if (from && d < from) return false;
+          if (to && d > to) return false;
+        }
+      }
       return true;
     });
-    table.search(search || "").draw();
-    toast("Filters applied", "info");
+    table.search(expExact ? "" : (search || "")).draw();
+    updateExpTypeStats(expExact || "");
+    toast(expExact ? `Showing only "${expExact}"` : "Filters applied", "info");
   }
   function resetFilters() {
     ["filterSearch","filterDate","filterWeek","filterMonth","filterYear","filterFrom","filterTo"]
       .forEach(id => { const el=document.getElementById(id); if(el) el.value=""; });
     $.fn.dataTable.ext.search.pop();
     table?.search("").draw();
+    updateExpTypeStats("");
     toast("Filters reset", "secondary");
   }
 
