@@ -230,14 +230,19 @@
           </div>
           <div class="col-12 col-xl-6">
             <div class="panel">
-              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-pie me-2"></i>Category Distribution</h6></div>
-              <div class="p-3"><canvas id="pieChart" height="160"></canvas></div>
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-column me-2"></i>EXP Type Distribution</h6></div>
+              <div class="p-3"><canvas id="pieChart" height="160"></canvas>
+                <div class="text-muted small text-center mt-2">Click a bar to drill into that EXP Type.</div>
+              </div>
             </div>
           </div>
           <div class="col-12 col-xl-6">
             <div class="panel">
-              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-area me-2"></i>Status Overview</h6></div>
-              <div class="p-3"><canvas id="doughnutChart" height="160"></canvas></div>
+              <div class="panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-bar me-2"></i>Status Overview</h6>
+                <select id="statusExpFilter" class="form-select form-select-sm" style="max-width:220px"><option value="">All EXP Types</option></select>
+              </div>
+              <div class="p-3"><canvas id="doughnutChart" height="180"></canvas></div>
             </div>
           </div>
         </div>
