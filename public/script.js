@@ -7,6 +7,7 @@ window.NARL = (function () {
   const DEFAULT_ADMIN_PASSWORD = "admin123";
   const LOCAL_ADMIN_SESSION_KEY = "narl-local-admin-session";
   const DATASET_KEY = "narl-dataset-v1";
+  const UPLOADS_KEY = "narl-uploads-v1";
   let sb = null;
   function getSb() {
     if (!sb && window.supabase?.createClient) {
