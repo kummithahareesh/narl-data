@@ -639,6 +639,8 @@ window.NARL = (function () {
         // Apply to dashboard immediately
         const dk = detectDateKey(columns, rows);
         applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk });
+        // Save into local upload history (survives reloads; user removes via delete)
+        addUploadToHistory(parsedUpload);
         // Switch to dashboard so user sees the result
         showSection("dashboard");
       } catch (err) {
