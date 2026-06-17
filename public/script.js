@@ -482,12 +482,18 @@ window.NARL = (function () {
     const tableEl = document.getElementById("recordsTable");
     if (!tableEl) return;
     if (table) { try { table.destroy(); } catch {} table = null; }
-    const cols = dataset?.columns || ["Date","Record ID","Category","Status","Remarks"];
-    const rows = dataset?.rows || [];
-    // Rebuild header
     const thead = tableEl.querySelector("thead");
+    const tbody = tableEl.querySelector("tbody");
+    // Empty state: no dataset yet -> no fake column headers, friendly message only.
+    if (!dataset || !dataset.columns?.length) {
+      thead.innerHTML = "";
+      tbody.innerHTML = `<tr><td class="text-center text-muted py-4">Upload an Excel file to see records here.</td></tr>`;
+      return;
+    }
+    const cols = dataset.columns;
+    const rows = dataset.rows || [];
     thead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr>`;
-    const dk = dataset?.dateKey;
+    const dk = dataset.dateKey;
     const dataRows = rows.map(r => cols.map(c => {
       let v = r[c];
       if (c === dk) { const d = parseRowDate(v); if (d) v = toISO(d); }
@@ -506,9 +512,8 @@ window.NARL = (function () {
         { extend:"excel", className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-file-excel me-1"></i>Excel' },
         { extend:"print", className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-print me-1"></i>Print' },
       ],
-      language: { search: "", searchPlaceholder: "Search records...", emptyTable: "Upload an Excel file to see records here." },
+      language: { search: "", searchPlaceholder: "Search records..." },
     });
-    // Click a row -> open insight modal with related pie/bar chart
     $(tableEl).off("click.rowdetail").on("click.rowdetail", "tbody tr", function () {
       const rowData = table.row(this).data(); if (!rowData) return;
       const obj = {}; cols.forEach((c, i) => obj[c] = rowData[i]);
