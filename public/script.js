@@ -649,48 +649,42 @@ window.NARL = (function () {
     reader.readAsArrayBuffer(file);
   }
 
-  async function saveUploadToServer() {
-    if (!parsedUpload) return;
-    const supa = getSb();
-    if (getLocalAdminSession()) {
-      toast("Demo admin mode: dataset is saved locally in your browser.", "info");
-      return;
-    }
-    const { data: { user } } = await supa.auth.getUser();
-    if (!user) { toast("Please sign in again", "warning"); return; }
-    const spinner = document.getElementById("saveSpinner");
-    spinner.classList.remove("d-none");
-    const { error } = await supa.from("excel_uploads").insert({
-      user_id: user.id,
-      file_name: parsedUpload.fileName,
-      sheet_name: parsedUpload.sheetName,
-      row_count: parsedUpload.rows.length,
-      columns: parsedUpload.columns,
-      rows: parsedUpload.rows.slice(0, 5000),
-    });
-    spinner.classList.add("d-none");
-    if (error) { toast(friendlyError(error, "Couldn't save your upload. Please try again."), "danger"); return; }
-    toast("Saved to your account ✓", "success");
-    await loadUploadHistory();
+  // ---------- Local upload history (stored in browser; survives reloads) ----------
+  function loadUploadsList() {
+    try { return JSON.parse(localStorage.getItem(UPLOADS_KEY) || "[]"); } catch { return []; }
   }
-
-  async function loadUploadHistory() {
-    const supa = getSb();
+  function saveUploadsList(list) {
+    const tryStore = (arr) => localStorage.setItem(UPLOADS_KEY, JSON.stringify(arr));
+    try { tryStore(list); return; } catch {}
+    // Quota — progressively trim row payloads from oldest entries
+    const trimmed = list.map((u, i) => i === 0 ? u : { ...u, rows: (u.rows || []).slice(0, 1000) });
+    try { tryStore(trimmed); return; } catch {}
+    try { tryStore(list.slice(0, 5)); } catch {}
+  }
+  function addUploadToHistory(upload) {
+    const list = loadUploadsList();
+    const id = "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const entry = {
+      id,
+      file_name: upload.fileName,
+      sheet_name: upload.sheetName,
+      row_count: upload.rows.length,
+      columns: upload.columns,
+      rows: upload.rows,
+      created_at: new Date().toISOString(),
+    };
+    list.unshift(entry);
+    saveUploadsList(list);
+    renderUploadHistory();
+  }
+  function renderUploadHistory() {
     const list = document.getElementById("uploadHistory"); if (!list) return;
-    if (getLocalAdminSession()) {
-      list.innerHTML = `<li class="text-muted small text-center py-3">Demo admin: uploads kept locally in this browser.</li>`;
+    const items = loadUploadsList();
+    if (!items.length) {
+      list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`;
       return;
     }
-    let data = null, error = null;
-    try {
-      const result = await supa.from("excel_uploads")
-        .select("id, file_name, sheet_name, row_count, columns, rows, created_at")
-        .order("created_at", { ascending: false }).limit(10);
-      data = result.data; error = result.error;
-    } catch (err) { error = err; }
-    if (error) { friendlyError(error); list.innerHTML = `<li class="text-danger small text-center py-3">Couldn't load your upload history.</li>`; return; }
-    if (!data?.length) { list.innerHTML = `<li class="text-muted small text-center py-3">No uploads yet.</li>`; return; }
-    list.innerHTML = data.map(u => `
+    list.innerHTML = items.map(u => `
       <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent">
         <div style="cursor:pointer" data-load="${u.id}">
           <div class="fw-semibold small">${escapeHtml(u.file_name)}</div>
@@ -701,41 +695,40 @@ window.NARL = (function () {
           <button class="btn btn-sm btn-link text-danger" data-delete="${u.id}" aria-label="Delete"><i class="fa-regular fa-trash-can"></i></button>
         </div>
       </li>`).join("");
+    list.querySelectorAll("[data-load]").forEach(b => {
+      b.addEventListener("click", () => {
+        const row = loadUploadsList().find(x => x.id === b.dataset.load); if (!row) return;
+        const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
+        const dk = detectDateKey(columns, rows);
+        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk });
+        showSection("dashboard");
+      });
+    });
     list.querySelectorAll("[data-delete]").forEach(b => {
       b.addEventListener("click", (e) => {
         e.stopPropagation();
-        const row = data.find(x => x.id === b.dataset.delete);
+        const items2 = loadUploadsList();
+        const row = items2.find(x => x.id === b.dataset.delete);
         const label = row ? row.file_name : "this upload";
         const modalEl = document.getElementById("confirmDeleteModal");
         document.getElementById("confirmDeleteName").textContent = label;
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         const confirmBtn = document.getElementById("confirmDeleteBtn");
-        const onConfirm = async () => {
+        const onConfirm = () => {
           confirmBtn.removeEventListener("click", onConfirm);
-          confirmBtn.disabled = true;
-          const { error } = await supa.from("excel_uploads").delete().eq("id", b.dataset.delete);
-          confirmBtn.disabled = false;
-          modal.hide();
-          if (error) { toast(friendlyError(error, "Couldn't delete that upload."), "danger"); return; }
+          const next = loadUploadsList().filter(x => x.id !== b.dataset.delete);
+          saveUploadsList(next);
           if (row && dataset && dataset.fileName === row.file_name && dataset.sheetName === (row.sheet_name || "")) {
             clearDataset();
             updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter();
           }
+          modal.hide();
           toast(`Deleted "${label}"`, "secondary");
-          loadUploadHistory();
+          renderUploadHistory();
         };
         confirmBtn.addEventListener("click", onConfirm);
         modalEl.addEventListener("hidden.bs.modal", () => confirmBtn.removeEventListener("click", onConfirm), { once: true });
         modal.show();
-      });
-    });
-    list.querySelectorAll("[data-load]").forEach(b => {
-      b.addEventListener("click", () => {
-        const row = data.find(x => x.id === b.dataset.load); if (!row) return;
-        const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
-        const dk = detectDateKey(columns, rows);
-        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk });
-        showSection("dashboard");
       });
     });
   }
@@ -753,8 +746,7 @@ window.NARL = (function () {
       document.getElementById("uploadMeta").classList.add("d-none");
       input.value = "";
     });
-    document.getElementById("saveUpload")?.addEventListener("click", saveUploadToServer);
-    loadUploadHistory();
+    renderUploadHistory();
   }
 
   // ---------- Section nav ----------
