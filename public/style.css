@@ -72,13 +72,10 @@ body{
   width:64px;height:64px;border-radius:18px;
   background:linear-gradient(135deg,#fff,#e0e7ff);
   display:flex;align-items:center;justify-content:center;
-  overflow:hidden;
+  color:var(--brand-1);font-size:1.6rem;
   box-shadow:0 10px 25px -10px rgba(0,0,0,.4);
 }
-.narl-logo img{width:100%;height:100%;object-fit:contain;padding:4px}
-.narl-logo-sm{width:38px;height:38px;border-radius:10px}
-.narl-logo-sm img{padding:2px}
-
+.narl-logo-sm{width:38px;height:38px;font-size:1rem;border-radius:10px}
 .glass-input{
   background:rgba(255,255,255,.15)!important;border:1px solid rgba(255,255,255,.25)!important;
   color:#fff!important;border-radius:12px!important;
