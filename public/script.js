@@ -169,7 +169,7 @@ window.NARL = (function () {
   function detectDateKey(columns, rows) {
     if (!rows.length) return null;
     // Prefer a column named like "date"
-    const named = columns.find(c => /date/i.test(c));
+    const named = columns.find(c => /date|uploaded|created|received|time/i.test(c));
     if (named && rows.some(r => parseRowDate(r[named]))) return named;
     // Otherwise pick the column with most parseable dates
     let best = null, bestScore = 0;
@@ -245,6 +245,12 @@ window.NARL = (function () {
     localStorage.removeItem(DATASET_KEY);
   }
 
+  function getRecordDate(row) {
+    const byRow = dataset?.dateKey ? parseRowDate(row?.[dataset.dateKey]) : null;
+    if (byRow) return byRow;
+    return parseRowDate(dataset?.uploadedAt || dataset?.savedAt || dataset?.createdAt);
+  }
+
   // ---------- KPI counters ----------
   function animateCounter(el, target) {
     const dur = 900, start = performance.now();
@@ -264,9 +270,8 @@ window.NARL = (function () {
       const now = new Date();
       const ymd = toISO(now), ym = ymd.slice(0,7), y = String(now.getFullYear());
       total = dataset.rows.length;
-      const dk = dataset.dateKey;
-      if (dk) for (const r of dataset.rows) {
-        const d = parseRowDate(r[dk]); if (!d) continue;
+      for (const r of dataset.rows) {
+        const d = getRecordDate(r); if (!d) continue;
         const iso = toISO(d);
         if (iso === ymd) today++;
         if (iso.startsWith(ym)) month++;
