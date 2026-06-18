@@ -374,7 +374,7 @@ window.NARL = (function () {
         data: { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false, maxBarThickness: 56 }] },
         options: {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
-          plugins: { legend: { display: false }, title: { display: years.length>0, text: `Yearly by ${dateKeyLabel}` }, tooltip: exactTooltip("Records") },
+          plugins: { legend: { display: false }, title: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(0, ...yearly)),
         }
       });
