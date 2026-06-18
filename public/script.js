@@ -728,31 +728,48 @@ window.NARL = (function () {
 
   // ---------- Excel upload ----------
   let parsedUpload = null;
+  // Infer a friendly name for a column from a sample of its values.
+  function inferColumnName(samples) {
+    if (!samples || !samples.length) return "Field";
+    let dates = 0, nums = 0, texts = 0, times = 0;
+    const uniq = new Set();
+    for (const v of samples) {
+      uniq.add(String(v));
+      if (v instanceof Date) { dates++; continue; }
+      if (typeof v === "number") { nums++; continue; }
+      const s = String(v).trim();
+      if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) { times++; continue; }
+      if (parseRowDate(s) && /[-/]/.test(s)) { dates++; continue; }
+      if (/^-?\d+([.,]\d+)?$/.test(s)) { nums++; continue; }
+      texts++;
+    }
+    const total = samples.length;
+    if (dates / total > 0.6) return "Date";
+    if (times / total > 0.6) return "Time";
+    if (nums / total > 0.6) return "Number";
+    if (texts > 0 && uniq.size <= Math.max(8, total * 0.3)) return "Category";
+    return "Text";
+  }
+
   function cleanColumns(columns, rows) {
-    // SheetJS creates __EMPTY, __EMPTY_1, etc. when Excel headers are blank.
-    // We drop columns that are entirely empty and rename __EMPTY placeholders.
+    // Drop columns that have no data at all and are unnamed placeholders.
     const origToClean = {};
     const cleaned = [];
-    let emptyIdx = 0;
     for (const c of columns) {
       const isEmptyPlaceholder = /^__EMPTY(_\d+)?$/i.test(c);
       const hasData = rows.some(r => r[c] != null && String(r[c]).trim() !== "");
-      if (!hasData && isEmptyPlaceholder) continue; // drop blank placeholder columns
-      const newName = isEmptyPlaceholder ? `Column ${++emptyIdx}` : c;
-      origToClean[c] = newName;
-      cleaned.push(newName);
+      if (!hasData && isEmptyPlaceholder) continue;
+      origToClean[c] = c;
+      cleaned.push(c);
     }
-    // Remap row keys to cleaned names so downstream code works with the new headers
     for (const r of rows) {
-      for (const [orig, clean] of Object.entries(origToClean)) {
-        if (orig !== clean) {
-          r[clean] = r[orig];
-          delete r[orig];
-        }
+      for (const orig of Object.keys(r)) {
+        if (!(orig in origToClean) && /^__EMPTY(_\d+)?$/i.test(orig)) delete r[orig];
       }
     }
     return cleaned;
   }
+
 
   function openRenameColumnsModal() {
     const cols = dataset?.columns || parsedUpload?.columns || [];
@@ -846,17 +863,36 @@ window.NARL = (function () {
           if (sc > bestScore) { bestScore = sc; headerIdx = i; }
         }
         const headerRow = aoa[headerIdx] || [];
+        const isLikelyHeader = bestScore > 0;
+        // If the picked row doesn't actually look like headers, treat the
+        // whole sheet as data (no header row) and infer names per column.
+        const usingHeaderRow = isLikelyHeader && headerRow.some(h => h != null && String(h).trim() !== "");
+        const dataStart = usingHeaderRow ? headerIdx + 1 : 0;
+        const colCount = Math.max(...aoa.slice(dataStart, dataStart + 200).map(r => (r || []).length), headerRow.length);
+        const autoFlags = [];
         const seen = new Map();
-        let columns = headerRow.map((h, i) => {
-          let name = (h == null ? "" : String(h)).trim();
-          if (!name) name = `Column ${i + 1}`;
+        let columns = [];
+        for (let i = 0; i < colCount; i++) {
+          let name = usingHeaderRow ? (headerRow[i] == null ? "" : String(headerRow[i]).trim()) : "";
+          let auto = false;
+          if (!name) {
+            // Infer from data type
+            const samples = [];
+            for (let r = dataStart; r < Math.min(aoa.length, dataStart + 50); r++) {
+              const v = aoa[r]?.[i];
+              if (v != null && v !== "") samples.push(v);
+            }
+            name = inferColumnName(samples);
+            auto = true;
+          }
           const base = name; let n = 1;
           while (seen.has(name)) { n++; name = `${base} ${n}`; }
           seen.set(name, true);
-          return name;
-        });
+          columns.push(name);
+          autoFlags.push(auto);
+        }
         const rows = [];
-        for (let r = headerIdx + 1; r < aoa.length; r++) {
+        for (let r = dataStart; r < aoa.length; r++) {
           const arr = aoa[r];
           if (!arr || arr.every(v => v == null || v === "")) continue;
           const obj = {};
@@ -864,6 +900,8 @@ window.NARL = (function () {
           rows.push(obj);
         }
         columns = cleanColumns(columns, rows);
+        const anyAuto = autoFlags.some(Boolean);
+
 
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
@@ -883,6 +921,12 @@ window.NARL = (function () {
         addUploadToHistory(parsedUpload);
         // Switch to dashboard so user sees the result
         showSection("dashboard");
+        // If the Excel had no real headers, prompt the user to name the columns.
+        if (anyAuto) {
+          toast("No column titles found — please name them.", "info");
+          setTimeout(() => openRenameColumnsModal(), 400);
+        }
+
       } catch (err) {
         console.error(err);
         toast("Could not read file. Make sure it's a valid Excel/CSV.", "danger");
