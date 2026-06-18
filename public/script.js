@@ -373,7 +373,6 @@ window.NARL = (function () {
 
     // Yearly: always bar
     const lineEl = document.getElementById("lineChart");
-    const dateKeyLabel = dataset?.dateKey || "Date";
     if (lineEl) {
       chartRefs.lineChart = new Chart(lineEl.getContext("2d"), {
         type: "bar",
@@ -382,6 +381,12 @@ window.NARL = (function () {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           plugins: { legend: { display: false }, title: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(0, ...yearly)),
+          onClick: (_e, els) => {
+            if (!els?.length) return;
+            const y = years[els[0].index];
+            const match = rows.filter(r => { const d = getRecordDate(r); return d && d.getFullYear() === y; });
+            openRecordsModal(`Year ${y} — ${match.length} records`, match);
+          },
         }
       });
       validateCounts("lineChart", yearly, datedTotal);
@@ -390,6 +395,10 @@ window.NARL = (function () {
     // EXP TYPE bar (clickable drill-down)
     const expKey = getExpTypeKey();
     const statusKey = getStatusKey();
+
+    // Update panel titles and hints to reflect actual Excel column names
+    const dateKeyLabel = dataset?.dateKey || "Date";
+
 
     // Update panel titles and hints to reflect actual Excel column names
     const expKeyLabel = expKey || "Category";
