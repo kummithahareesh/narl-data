@@ -736,10 +736,50 @@ window.NARL = (function () {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true });
         const sheetName = wb.SheetNames[0];
         const sheet = wb.Sheets[sheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: true });
-        let columns = rows.length ? Object.keys(rows[0]) : [];
-        // Clean up SheetJS-generated empty column names and drop fully-empty columns
+        // Smart header detection: Excel sheets often have a title/banner row
+        // above the real headers. Scan first ~10 rows and pick the one whose
+        // cells look most like column titles, then use it as the headers.
+        const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: true, blankrows: false });
+        const scoreHeaderRow = (arr) => {
+          if (!arr || !arr.length) return -1;
+          let s = 0;
+          for (const v of arr) {
+            if (v == null || v === "") continue;
+            if (v instanceof Date) { s -= 1; continue; }
+            if (typeof v === "number") { s -= 1; continue; }
+            const t = String(v).trim();
+            if (!t) continue;
+            if (/^\d+([.,]\d+)?$/.test(t)) { s -= 1; continue; }
+            s += t.length <= 40 ? 2 : 1;
+          }
+          return s;
+        };
+        let headerIdx = 0, bestScore = -Infinity;
+        const scanLimit = Math.min(aoa.length, 10);
+        for (let i = 0; i < scanLimit; i++) {
+          const sc = scoreHeaderRow(aoa[i]);
+          if (sc > bestScore) { bestScore = sc; headerIdx = i; }
+        }
+        const headerRow = aoa[headerIdx] || [];
+        const seen = new Map();
+        let columns = headerRow.map((h, i) => {
+          let name = (h == null ? "" : String(h)).trim();
+          if (!name) name = `Column ${i + 1}`;
+          const base = name; let n = 1;
+          while (seen.has(name)) { n++; name = `${base} ${n}`; }
+          seen.set(name, true);
+          return name;
+        });
+        const rows = [];
+        for (let r = headerIdx + 1; r < aoa.length; r++) {
+          const arr = aoa[r];
+          if (!arr || arr.every(v => v == null || v === "")) continue;
+          const obj = {};
+          for (let c = 0; c < columns.length; c++) obj[columns[c]] = arr[c] ?? "";
+          rows.push(obj);
+        }
         columns = cleanColumns(columns, rows);
+
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
           if (r[c] instanceof Date) r[c] = toISO(r[c]);
