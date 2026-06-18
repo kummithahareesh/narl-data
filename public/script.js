@@ -286,21 +286,56 @@ window.NARL = (function () {
     return m;
   }
 
+  // Shared axis/tooltip config for every bar chart. Ensures Y starts at 0,
+  // integer ticks, no overlapping X labels, and tooltips show exact counts.
+  function barScales(horizontal, maxVal) {
+    const valueAxis = {
+      beginAtZero: true,
+      suggestedMax: Math.max(1, Math.ceil((maxVal || 1) * 1.1)),
+      ticks: { precision: 0, stepSize: Math.max(1, Math.ceil((maxVal || 1) / 6)) },
+      grid: { color: "rgba(127,127,127,.12)" },
+    };
+    const catAxis = {
+      ticks: { autoSkip: false, maxRotation: 55, minRotation: 0, callback: function(v){
+        const lbl = String(this.getLabelForValue(v));
+        return lbl.length > 16 ? lbl.slice(0,15)+"…" : lbl;
+      }},
+      grid: { display: false },
+    };
+    return horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis };
+  }
+  function exactTooltip(label) {
+    return { callbacks: {
+      title: (items) => items?.[0]?.label ?? "",
+      label: (ctx) => ` ${label}: ${Number(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed).toLocaleString()}`,
+    }};
+  }
+  function validateCounts(chartName, dataArr, expectedTotal) {
+    const sum = dataArr.reduce((a,b) => a + (Number(b) || 0), 0);
+    if (sum !== expectedTotal) {
+      console.warn(`[chart:${chartName}] sum mismatch — chart=${sum} dataset=${expectedTotal}`);
+    } else {
+      console.debug(`[chart:${chartName}] ok — ${sum} records across ${dataArr.length} bars`);
+    }
+  }
+
   function buildCharts() {
-    Object.values(chartRefs).forEach(c => c?.destroy?.());
+    Object.values(chartRefs).forEach(c => { try { c?.destroy?.(); } catch {} });
     chartRefs = {};
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     Chart.defaults.color = dark ? "#cbd5e1" : "#374151";
     Chart.defaults.borderColor = dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.06)";
+    Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    Chart.defaults.animation = (dataset?.rows?.length || 0) > 5000 ? false : { duration: 400 };
 
     const rows = dataset?.rows || [];
     const dk = dataset?.dateKey;
+    console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dk||"(none)"}`);
 
-    // Monthly bar (current year, or all if none parseable)
+    // Monthly bar (across all years — counts every parseable date)
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const monthly = new Array(12).fill(0);
     const yearMap = new Map();
-    const catKeys = detectCategoricalKeys(dataset?.columns || [], rows);
     if (dk) {
       for (const r of rows) {
         const d = parseRowDate(r[dk]); if (!d) continue;
@@ -310,11 +345,8 @@ window.NARL = (function () {
     }
     const years = [...yearMap.keys()].sort();
     const yearly = years.map(y => yearMap.get(y));
+    const datedTotal = monthly.reduce((a,b)=>a+b,0);
 
-    const mk = (id, type, data, extra={}) => {
-      const el = document.getElementById(id); if (!el) return;
-      chartRefs[id] = new Chart(el.getContext("2d"), { type, data, options: { responsive: true, maintainAspectRatio: false, ...extra } });
-    };
     const grad = (ctx,a,b)=>{const g=ctx.createLinearGradient(0,0,0,300);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
 
     ["miniBarChart","barChart"].forEach(id => {
@@ -322,40 +354,65 @@ window.NARL = (function () {
       const ctx = el.getContext("2d");
       chartRefs[id] = new Chart(ctx, {
         type: "bar",
-        data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+        data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: exactTooltip("Records") },
+          scales: barScales(false, Math.max(...monthly)),
+        },
       });
+      validateCounts(id, monthly, datedTotal);
     });
 
-    // Yearly: always bar (user request — year data => bar chart)
-    mk("lineChart", "bar",
-      { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false }] },
-      { plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" } } });
+    // Yearly: always bar
+    const lineEl = document.getElementById("lineChart");
+    if (lineEl) {
+      chartRefs.lineChart = new Chart(lineEl.getContext("2d"), {
+        type: "bar",
+        data: { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false, maxBarThickness: 56 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" }, tooltip: exactTooltip("Records") },
+          scales: barScales(false, Math.max(0, ...yearly)),
+        }
+      });
+      validateCounts("lineChart", yearly, datedTotal);
+    }
 
-    // EXP TYPE → vertical bar (clickable to drill into that type)
+    // EXP TYPE bar (clickable drill-down)
     const expKey = getExpTypeKey();
     const statusKey = getStatusKey();
     const buildBarChart = (canvasId, key, { onClick } = {}) => {
       const el = document.getElementById(canvasId);
       if (!el || !key) return;
-      const grp = groupBy(rows, r => r[key] ?? "—");
-      let labels = [...grp.keys()].map(String);
-      let data = labels.map(l => grp.get(l));
-      if (labels.length > 20) {
-        const pairs = labels.map((l,i)=>[l,data[i]]).sort((a,b)=>b[1]-a[1]);
-        const top = pairs.slice(0,15);
+      const grp = groupBy(rows, r => {
+        const v = r[key];
+        return (v == null || v === "") ? "—" : String(v).trim();
+      });
+      // Sort desc by count for readable bars.
+      let pairs = [...grp.entries()].sort((a,b) => b[1] - a[1]);
+      const expectedTotal = pairs.reduce((a,[,v])=>a+v,0);
+      if (pairs.length > 20) {
+        const top = pairs.slice(0, 15);
         const other = pairs.slice(15).reduce((a,[,v])=>a+v,0);
-        labels = [...top.map(p=>p[0]), "Other"];
-        data = [...top.map(p=>p[1]), other];
+        pairs = [...top, ["Other", other]];
       }
+      const labels = pairs.map(p => p[0]);
+      const data = pairs.map(p => p[1]);
+      const horizontal = labels.length > 8;
       const colors = labels.map((_, i) => PALETTE[i % PALETTE.length]);
       chartRefs[canvasId] = new Chart(el.getContext("2d"), {
         type: "bar",
-        data: { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6, borderSkipped: false }] },
+        data: { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
           responsive: true, maintainAspectRatio: false,
-          indexAxis: labels.length > 8 ? "y" : "x",
-          plugins: { legend: { display: false }, title: { display: true, text: key } },
+          indexAxis: horizontal ? "y" : "x",
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: `${key} (${expectedTotal.toLocaleString()} records)` },
+            tooltip: exactTooltip(key),
+          },
+          scales: barScales(horizontal, Math.max(0, ...data)),
           onClick: onClick ? (evt, elements) => {
             if (!elements?.length) return;
             const label = labels[elements[0].index];
@@ -363,31 +420,43 @@ window.NARL = (function () {
           } : undefined,
         }
       });
+      validateCounts(canvasId, data, expectedTotal);
     };
 
-    // Status overview: vertical bar, optionally filtered by selected EXP type
+    // Status overview, optionally filtered by EXP type
     const statusSel = document.getElementById("statusExpFilter");
     const selectedExpForStatus = statusSel?.value || "";
     const statusRows = selectedExpForStatus && expKey
       ? rows.filter(r => String(r[expKey]) === selectedExpForStatus) : rows;
-    const statusGrp = statusKey ? groupBy(statusRows, r => r[statusKey] ?? "—") : new Map();
-    const sLabels = [...statusGrp.keys()].map(String);
-    const sData = sLabels.map(l => statusGrp.get(l));
+    const statusGrp = statusKey ? groupBy(statusRows, r => {
+      const v = r[statusKey]; return (v == null || v === "") ? "—" : String(v).trim();
+    }) : new Map();
+    const sPairs = [...statusGrp.entries()].sort((a,b)=>b[1]-a[1]);
+    const sLabels = sPairs.map(p => p[0]);
+    const sData = sPairs.map(p => p[1]);
     const sEl = document.getElementById("doughnutChart");
     if (sEl) {
       chartRefs.doughnutChart = new Chart(sEl.getContext("2d"), {
         type: "bar",
-        data: { labels: sLabels, datasets: [{ label: statusKey || "Status", data: sData, backgroundColor: sLabels.map((_,i)=>PALETTE[(i+3)%PALETTE.length]), borderRadius: 6 }] },
-        options: { responsive: true, maintainAspectRatio: false, indexAxis: "x",
-          plugins: { legend: { display:false }, title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus}` : (statusKey || "Status") } } }
+        data: { labels: sLabels, datasets: [{ label: statusKey || "Status", data: sData, backgroundColor: sLabels.map((_,i)=>PALETTE[(i+3)%PALETTE.length]), borderRadius: 6, maxBarThickness: 56 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false, indexAxis: "x",
+          plugins: {
+            legend: { display:false },
+            title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus} (${statusRows.length})` : `${statusKey || "Status"} (${statusRows.length})` },
+            tooltip: exactTooltip(statusKey || "Status"),
+          },
+          scales: barScales(false, Math.max(0, ...sData)),
+        }
       });
+      validateCounts("doughnutChart", sData, statusRows.length);
     }
 
     const drillExp = (label) => openExpTypeDetail(label);
     buildBarChart("pieChart", expKey, { onClick: drillExp });
     buildBarChart("miniCatChart", expKey, { onClick: drillExp });
 
-    // Populate EXP TYPE search datalist + status filter dropdown
+    // Datalists + filter dropdown
     const dl = document.getElementById("expTypeList");
     if (dl && expKey) dl.innerHTML = uniqueValues(expKey).map(v => `<option value="${escapeHtml(v)}"></option>`).join("");
     if (statusSel && expKey) {
