@@ -772,7 +772,9 @@ window.NARL = (function () {
     list.querySelectorAll("[data-load]").forEach(b => {
       b.addEventListener("click", () => {
         const row = loadUploadsList().find(x => x.id === b.dataset.load); if (!row) return;
-        const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
+        const rows = row.rows || [];
+        let columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
+        columns = cleanColumns(columns, rows);
         const dk = detectDateKey(columns, rows);
         applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk, uploadedAt: row.created_at });
         showSection("dashboard");
