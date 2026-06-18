@@ -352,7 +352,6 @@ window.NARL = (function () {
     ["miniBarChart","barChart"].forEach(id => {
       const el = document.getElementById(id); if (!el) return;
       const ctx = el.getContext("2d");
-      const dateKeyLabel = dataset?.dateKey || "Date";
       chartRefs[id] = new Chart(ctx, {
         type: "bar",
         data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
@@ -360,10 +359,17 @@ window.NARL = (function () {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           plugins: { legend: { display: false }, title: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(...monthly)),
+          onClick: (_e, els) => {
+            if (!els?.length) return;
+            const mi = els[0].index;
+            const match = rows.filter(r => { const d = getRecordDate(r); return d && d.getMonth() === mi; });
+            openRecordsModal(`${months[mi]} — ${match.length} records`, match);
+          },
         },
       });
       validateCounts(id, monthly, datedTotal);
     });
+
 
     // Yearly: always bar
     const lineEl = document.getElementById("lineChart");
