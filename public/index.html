@@ -21,6 +21,9 @@
     </div>
     <nav class="sidebar-nav">
       <a href="#dashboard" class="nav-link active" data-section="dashboard"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a>
+      <a href="#search" class="nav-link" data-section="search"><i class="fa-solid fa-magnifying-glass"></i><span>Search Records</span></a>
+      <a href="#upload" class="nav-link" data-section="upload"><i class="fa-solid fa-file-arrow-up"></i><span>Upload Excel</span></a>
+      <a href="#analytics" class="nav-link" data-section="analytics"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
       <a href="#reports" class="nav-link" data-section="reports"><i class="fa-solid fa-file-lines"></i><span>Reports</span></a>
       <a href="#settings" class="nav-link" data-section="settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
       <a href="#" id="logoutLink" class="nav-link text-danger-emphasis"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a>
@@ -67,10 +70,243 @@
           <span class="badge badge-soft"><i class="fa-regular fa-calendar me-1"></i><span id="todayDate"></span></span>
         </div>
 
+        <!-- Stat Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="stat-card stat-1">
+              <div class="stat-icon"><i class="fa-solid fa-layer-group"></i></div>
+              <div>
+                <p class="stat-label">Total Records</p>
+                <h3 class="stat-value" data-count="0">0</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="stat-card stat-2">
+              <div class="stat-icon"><i class="fa-regular fa-calendar-check"></i></div>
+              <div>
+                <p class="stat-label">Records Today</p>
+                <h3 class="stat-value" data-count="0">0</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="stat-card stat-3">
+              <div class="stat-icon"><i class="fa-solid fa-calendar-days"></i></div>
+              <div>
+                <p class="stat-label">This Month</p>
+                <h3 class="stat-value" data-count="0">0</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="stat-card stat-4">
+              <div class="stat-icon"><i class="fa-solid fa-chart-line"></i></div>
+              <div>
+                <p class="stat-label">This Year</p>
+                <h3 class="stat-value" data-count="0">0</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick chart row -->
+        <div class="row g-3">
+          <div class="col-12 col-xl-8">
+            <div class="panel">
+              <div class="panel-header">
+                <h6 class="m-0 fw-semibold" id="title-dash-monthly"><i class="fa-solid fa-chart-column me-2"></i>Monthly Records</h6>
+              </div>
+              <div class="p-3"><div class="chart-box chart-box-sm"><canvas id="miniBarChart"></canvas></div></div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-4">
+            <div class="panel h-100">
+              <div class="panel-header">
+                <h6 class="m-0 fw-semibold" id="title-dash-exp"><i class="fa-solid fa-chart-column me-2"></i>By EXP Type</h6>
+              </div>
+              <div class="p-3"><div class="chart-box"><canvas id="miniCatChart"></canvas></div>
+                <div class="text-muted small text-center mt-2" id="hint-dash-exp">Click a bar to see all records for that EXP Type.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Search Section -->
+      <section id="section-search" class="app-section d-none">
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-magnifying-glass me-2"></i>Search Records</h4>
+            <p class="text-muted mb-0">Find and filter your uploaded data by EXP Type, date, and more.</p>
+          </div>
+        </div>
+        <div class="panel mb-3">
+          <div class="panel-header">
+            <h6 class="m-0 fw-semibold"><i class="fa-solid fa-filter me-2"></i>Search & Filter</h6>
+          </div>
+          <div class="p-3">
+            <div class="row g-3">
+              <div class="col-12 col-md-6 col-lg-5">
+                <label class="form-label small text-muted">EXP Type</label>
+                <div class="search-input-wrap">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" id="filterSearch" class="form-control" list="expTypeList" placeholder="Click to choose or type EXP Type..." autocomplete="off" />
+                  <datalist id="expTypeList"></datalist>
+                </div>
+                <small class="text-muted">Pick from list or type a value — stats below update for the selection.</small>
+              </div>
+              <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small text-muted">Specific Date</label>
+                <input type="date" id="filterDate" class="form-control" />
+              </div>
+              <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small text-muted">Month</label>
+                <input type="month" id="filterMonth" class="form-control" />
+              </div>
+              <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small text-muted">Year</label>
+                <select id="filterYear" class="form-select">
+                  <option value="">All</option>
+                </select>
+              </div>
+              <input type="hidden" id="filterWeek" />
+              <div class="col-12 col-lg-6">
+                <label class="form-label small text-muted">Date Range</label>
+                <div class="d-flex gap-2">
+                  <input type="date" id="filterFrom" class="form-control" />
+                  <input type="date" id="filterTo" class="form-control" />
+                </div>
+              </div>
+              <div class="col-12 col-lg-6 d-flex align-items-end gap-2">
+                <button class="btn btn-gradient flex-grow-1" id="applyFilters"><i class="fa-solid fa-filter me-2"></i>Apply Filters</button>
+                <button class="btn btn-outline-secondary" id="resetFilters"><i class="fa-solid fa-rotate-left"></i></button>
+              </div>
+            </div>
+
+            <!-- Selected EXP Type stats -->
+            <div id="expTypeStats" class="mt-3 d-none">
+              <div class="row g-2">
+                <div class="col-6 col-md-3"><div class="stat-card stat-1 p-2"><div><p class="stat-label mb-1">Selected Type</p><h6 class="stat-value m-0" id="expStatType">—</h6></div></div></div>
+                <div class="col-6 col-md-3"><div class="stat-card stat-2 p-2"><div><p class="stat-label mb-1">Records</p><h6 class="stat-value m-0" id="expStatCount">0</h6></div></div></div>
+                <div class="col-6 col-md-3"><div class="stat-card stat-3 p-2"><div><p class="stat-label mb-1">This Month</p><h6 class="stat-value m-0" id="expStatMonth">0</h6></div></div></div>
+                <div class="col-6 col-md-3"><div class="stat-card stat-4 p-2"><div><p class="stat-label mb-1">This Year</p><h6 class="stat-value m-0" id="expStatYear">0</h6></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="panel">
-          <div class="p-4 text-center text-muted">
-            <i class="fa-solid fa-chart-line fa-3x mb-3 opacity-50"></i>
-            <p class="mb-0">Dashboard data will be available once your backend is connected.</p>
+          <div class="panel-header">
+            <h6 class="m-0 fw-semibold"><i class="fa-solid fa-table-list me-2"></i>Records</h6>
+          </div>
+          <div class="p-3">
+            <div class="table-responsive">
+              <table id="recordsTable" class="table table-hover align-middle w-100">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Analytics Section -->
+      <section id="section-analytics" class="app-section d-none">
+        <div class="row g-3">
+          <div class="col-12 col-xl-6">
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold" id="title-ana-monthly"><i class="fa-solid fa-chart-column me-2"></i>Monthly Records</h6></div>
+              <div class="p-3"><div class="chart-box"><canvas id="barChart"></canvas></div></div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-6">
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold" id="title-ana-yearly"><i class="fa-solid fa-chart-line me-2"></i>Yearly Trend</h6></div>
+              <div class="p-3"><div class="chart-box"><canvas id="lineChart"></canvas></div></div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-6">
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold" id="title-ana-exp"><i class="fa-solid fa-chart-column me-2"></i>EXP Type Distribution</h6></div>
+              <div class="p-3"><div class="chart-box chart-box-lg"><canvas id="pieChart"></canvas></div>
+                <div class="text-muted small text-center mt-2" id="hint-ana-exp">Click a bar to drill into that EXP Type.</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-6">
+            <div class="panel">
+              <div class="panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="m-0 fw-semibold" id="title-ana-status"><i class="fa-solid fa-chart-bar me-2"></i>Status Overview</h6>
+                <select id="statusExpFilter" class="form-select form-select-sm" style="max-width:220px"><option value="">All EXP Types</option></select>
+              </div>
+              <div class="p-3"><div class="chart-box"><canvas id="doughnutChart"></canvas></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upload Section -->
+      <section id="section-upload" class="app-section d-none">
+        <div class="row g-3">
+          <div class="col-12 col-lg-7">
+            <div class="panel">
+              <div class="panel-header">
+                <h6 class="m-0 fw-semibold"><i class="fa-solid fa-file-arrow-up me-2"></i>Upload Excel file</h6>
+              </div>
+              <div class="p-3">
+                <label for="excelFile" class="upload-dropzone" id="uploadDropzone">
+                  <i class="fa-solid fa-cloud-arrow-up fa-2x mb-2"></i>
+                  <div class="fw-semibold">Click or drag .xlsx / .xls / .csv here</div>
+                  <small class="text-muted">Parsed instantly in your browser. Max ~10MB recommended.</small>
+                  <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" hidden />
+                </label>
+
+                <div id="uploadMeta" class="d-none mt-3">
+                  <div class="d-flex justify-content-between flex-wrap gap-2 align-items-center">
+                    <div>
+                      <div class="fw-semibold" id="uploadFileName"></div>
+                      <small class="text-muted" id="uploadFileInfo"></small>
+                    </div>
+                    <div class="d-flex gap-2">
+                      <button class="btn btn-outline-primary btn-sm" id="renameColumns"><i class="fa-solid fa-pen-to-square me-1"></i>Rename columns</button>
+                      <button class="btn btn-outline-secondary btn-sm" id="clearUpload"><i class="fa-solid fa-xmark me-1"></i>Clear</button>
+                    </div>
+
+                  </div>
+                  <div class="table-responsive mt-3" style="max-height:320px">
+                    <table class="table table-sm table-striped align-middle mb-0" id="uploadPreview">
+                      <thead class="table-light"></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-5">
+            <div class="panel mb-3">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-regular fa-circle-question me-2"></i>How to upload</h6></div>
+              <div class="p-3">
+                <ol class="small mb-0 ps-3" style="line-height:1.7">
+                  <li>Click the dropzone (or drag a file in).</li>
+                  <li>Pick an <code>.xlsx</code>, <code>.xls</code> or <code>.csv</code> file.</li>
+                  <li>The first sheet is parsed and previewed instantly.</li>
+                  <li>Your upload is saved locally and listed below.</li>
+                  <li>Delete an upload anytime — it stays until you remove it.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-clock-rotate-left me-2"></i>Your saved uploads</h6></div>
+              <div class="p-3">
+                <ul class="list-group list-group-flush" id="uploadHistory">
+                  <li class="text-muted small text-center py-3">No uploads yet.</li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -81,7 +317,7 @@
           <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-file-lines me-2"></i>Reports</h6></div>
           <div class="p-4 text-center text-muted">
             <i class="fa-regular fa-file-pdf fa-3x mb-3 opacity-50"></i>
-            <p class="mb-0">Report generation will be available once your backend is connected.</p>
+            <p class="mb-0">Report generation will be available once your Flask backend is connected.</p>
           </div>
         </div>
       </section>
@@ -108,13 +344,83 @@
 
   <div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer"></div>
 
+  <!-- Row detail modal -->
+  <div class="modal fade" id="rowDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="rowDetailTitle"><i class="fa-solid fa-chart-pie me-2"></i>Record Insight</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <div class="p-2" style="height:300px"><canvas id="rowDetailChart"></canvas></div>
+              <div id="rowDetailChartHint" class="text-muted small text-center mt-2"></div>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="table-responsive" style="max-height:320px">
+                <table class="table table-sm align-middle mb-0">
+                  <tbody id="rowDetailFields"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete confirmation modal -->
+  <div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i>Delete upload?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-1">Are you sure you want to delete <strong id="confirmDeleteName">this upload</strong>?</p>
+          <p class="text-muted small mb-0">This will permanently remove the file and clear any dashboard visualization built from it. This action can't be undone.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirmDeleteBtn"><i class="fa-regular fa-trash-can me-1"></i>Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename columns modal -->
+  <div class="modal fade" id="renameColumnsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-pen-to-square me-2"></i>Rename column titles</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small">Your Excel file doesn't have proper column headers. Type the real name for each column below (e.g. "User name", "EXP Type"). These names will be used in charts, tooltips and the records table.</p>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead class="table-light"><tr><th style="width:35%">Current name</th><th>New name</th><th style="width:30%">Sample value</th></tr></thead>
+              <tbody id="renameColumnsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="renameColumnsSave"><i class="fa-solid fa-check me-1"></i>Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Scripts -->
   <script src="/vendor/vendor.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="/script.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      if (window.NARL && window.NARL.initDashboard) window.NARL.initDashboard();
-    });
-  </script>
+  <script src="/sw-register.js"></script>
+  <script>NARL.initDashboard();</script>
 </body>
 </html>
