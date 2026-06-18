@@ -602,10 +602,10 @@ window.NARL = (function () {
     const expKey = getExpTypeKey();
     if (!expValue || !expKey) { wrap.classList.add("d-none"); return; }
     const match = (dataset?.rows || []).filter(r => String(r[expKey]) === String(expValue));
-    const dk = dataset?.dateKey; const now = new Date();
+    const now = new Date();
     const ym = toISO(now).slice(0,7), y = String(now.getFullYear());
     let m=0, yr=0;
-    if (dk) for (const r of match) { const d = parseRowDate(r[dk]); if (!d) continue;
+    for (const r of match) { const d = getRecordDate(r); if (!d) continue;
       const iso = toISO(d); if (iso.startsWith(ym)) m++; if (iso.startsWith(y)) yr++; }
     document.getElementById("expStatType").textContent = expValue;
     document.getElementById("expStatCount").textContent = match.length.toLocaleString();
@@ -661,8 +661,8 @@ window.NARL = (function () {
   function refreshYearFilter() {
     const sel = document.getElementById("filterYear"); if (!sel) return;
     const years = new Set();
-    if (dataset?.dateKey) for (const r of dataset.rows) {
-      const d = parseRowDate(r[dataset.dateKey]); if (d) years.add(d.getFullYear());
+    if (dataset?.rows?.length) for (const r of dataset.rows) {
+      const d = getRecordDate(r); if (d) years.add(d.getFullYear());
     }
     const list = [...years].sort((a,b)=>b-a);
     sel.innerHTML = `<option value="">All</option>` + list.map(y => `<option>${y}</option>`).join("");
@@ -670,7 +670,7 @@ window.NARL = (function () {
 
   // ---------- Dataset apply ----------
   function applyDataset(next, { persist = true, silent = false } = {}) {
-    dataset = next;
+    dataset = { ...next, uploadedAt: next.uploadedAt || next.createdAt || new Date().toISOString() };
     if (persist) saveDataset();
     updateKPIs();
     buildCharts();
