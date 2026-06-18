@@ -754,7 +754,55 @@ window.NARL = (function () {
     return cleaned;
   }
 
+  function openRenameColumnsModal() {
+    const cols = dataset?.columns || parsedUpload?.columns || [];
+    const rows = dataset?.rows || parsedUpload?.rows || [];
+    if (!cols.length) { toast("Upload an Excel file first.", "warning"); return; }
+    const body = document.getElementById("renameColumnsBody");
+    body.innerHTML = cols.map((c, i) => {
+      const sample = rows.find(r => r[c] != null && r[c] !== "");
+      const sv = sample ? String(sample[c]).slice(0, 40) : "";
+      return `<tr>
+        <td class="text-muted small">${escapeHtml(c)}</td>
+        <td><input type="text" class="form-control form-control-sm rename-col-input" data-orig="${escapeHtml(c)}" value="${escapeHtml(c)}" /></td>
+        <td class="text-muted small">${escapeHtml(sv)}</td>
+      </tr>`;
+    }).join("");
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("renameColumnsModal")).show();
+  }
+
+  function saveRenamedColumns() {
+    if (!dataset) { toast("No dataset to rename.", "warning"); return; }
+    const inputs = document.querySelectorAll(".rename-col-input");
+    const map = {};
+    const used = new Set();
+    inputs.forEach(inp => {
+      const orig = inp.dataset.orig;
+      let next = (inp.value || "").trim() || orig;
+      let base = next, n = 1;
+      while (used.has(next)) { n++; next = `${base} ${n}`; }
+      used.add(next);
+      map[orig] = next;
+    });
+    const newCols = dataset.columns.map(c => map[c] || c);
+    const newRows = dataset.rows.map(r => {
+      const o = {};
+      for (const c of dataset.columns) o[map[c] || c] = r[c];
+      return o;
+    });
+    const newDateKey = dataset.dateKey ? (map[dataset.dateKey] || dataset.dateKey) : null;
+    if (parsedUpload) {
+      parsedUpload.columns = parsedUpload.columns.map(c => map[c] || c);
+      parsedUpload.rows = parsedUpload.rows.map(r => { const o = {}; for (const k of Object.keys(r)) o[map[k] || k] = r[k]; return o; });
+    }
+    applyDataset({ ...dataset, columns: newCols, rows: newRows, dateKey: newDateKey });
+    renderPreview();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("renameColumnsModal")).hide();
+    toast("Column titles updated.", "success");
+  }
+
   function renderPreview() {
+
     const thead = document.querySelector("#uploadPreview thead");
     const tbody = document.querySelector("#uploadPreview tbody");
     if (!parsedUpload) { thead.innerHTML = ""; tbody.innerHTML = ""; return; }
@@ -942,6 +990,9 @@ window.NARL = (function () {
       document.getElementById("uploadMeta").classList.add("d-none");
       input.value = "";
     });
+    document.getElementById("renameColumns")?.addEventListener("click", openRenameColumnsModal);
+    document.getElementById("renameColumnsSave")?.addEventListener("click", saveRenamedColumns);
+
     renderUploadHistory();
   }
 

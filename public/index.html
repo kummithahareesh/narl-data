@@ -269,8 +269,10 @@
                       <small class="text-muted" id="uploadFileInfo"></small>
                     </div>
                     <div class="d-flex gap-2">
+                      <button class="btn btn-outline-primary btn-sm" id="renameColumns"><i class="fa-solid fa-pen-to-square me-1"></i>Rename columns</button>
                       <button class="btn btn-outline-secondary btn-sm" id="clearUpload"><i class="fa-solid fa-xmark me-1"></i>Clear</button>
                     </div>
+
                   </div>
                   <div class="table-responsive mt-3" style="max-height:320px">
                     <table class="table table-sm table-striped align-middle mb-0" id="uploadPreview">
@@ -388,6 +390,32 @@
       </div>
     </div>
   </div>
+
+  <!-- Rename columns modal -->
+  <div class="modal fade" id="renameColumnsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-pen-to-square me-2"></i>Rename column titles</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small">Your Excel file doesn't have proper column headers. Type the real name for each column below (e.g. "User name", "EXP Type"). These names will be used in charts, tooltips and the records table.</p>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead class="table-light"><tr><th style="width:35%">Current name</th><th>New name</th><th style="width:30%">Sample value</th></tr></thead>
+              <tbody id="renameColumnsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="renameColumnsSave"><i class="fa-solid fa-check me-1"></i>Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 
   <!-- Scripts -->
   <script src="/vendor/vendor.js"></script>
