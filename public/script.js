@@ -477,6 +477,14 @@ window.NARL = (function () {
             tooltip: exactTooltip(statusKey || "Status"),
           },
           scales: barScales(false, Math.max(0, ...sData)),
+          onClick: (_e, els) => {
+            if (!els?.length || !statusKey) return;
+            const sv = sLabels[els[0].index];
+            const match = statusRows.filter(r => String(r[statusKey] ?? "—") === String(sv));
+            const ctxLabel = selectedExpForStatus ? ` (${expKeyLabel}: ${selectedExpForStatus})` : "";
+            openRecordsModal(`${statusKeyLabel}: ${sv}${ctxLabel} — ${match.length} records`, match);
+          },
+
         }
       });
       validateCounts("doughnutChart", sData, statusRows.length);
