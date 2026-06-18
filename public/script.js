@@ -334,19 +334,16 @@ window.NARL = (function () {
     Chart.defaults.animation = (dataset?.rows?.length || 0) > 5000 ? false : { duration: 400 };
 
     const rows = dataset?.rows || [];
-    const dk = dataset?.dateKey;
-    console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dk||"(none)"}`);
+    console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dataset?.dateKey||"upload date"}`);
 
     // Monthly bar (across all years — counts every parseable date)
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const monthly = new Array(12).fill(0);
     const yearMap = new Map();
-    if (dk) {
-      for (const r of rows) {
-        const d = parseRowDate(r[dk]); if (!d) continue;
-        monthly[d.getMonth()]++;
-        yearMap.set(d.getFullYear(), (yearMap.get(d.getFullYear()) || 0) + 1);
-      }
+    for (const r of rows) {
+      const d = getRecordDate(r); if (!d) continue;
+      monthly[d.getMonth()]++;
+      yearMap.set(d.getFullYear(), (yearMap.get(d.getFullYear()) || 0) + 1);
     }
     const years = [...yearMap.keys()].sort();
     const yearly = years.map(y => yearMap.get(y));
@@ -361,7 +358,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           plugins: { legend: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(...monthly)),
         },
@@ -376,7 +373,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false, maxBarThickness: 56 }] },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(0, ...yearly)),
         }
@@ -410,7 +407,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           indexAxis: horizontal ? "y" : "x",
           plugins: {
             legend: { display: false },
@@ -445,7 +442,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels: sLabels, datasets: [{ label: statusKey || "Status", data: sData, backgroundColor: sLabels.map((_,i)=>PALETTE[(i+3)%PALETTE.length]), borderRadius: 6, maxBarThickness: 56 }] },
         options: {
-          responsive: true, maintainAspectRatio: false, indexAxis: "x",
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100, indexAxis: "x",
           plugins: {
             legend: { display:false },
             title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus} (${statusRows.length})` : `${statusKey || "Status"} (${statusRows.length})` },
