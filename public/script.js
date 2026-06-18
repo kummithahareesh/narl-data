@@ -426,7 +426,7 @@ window.NARL = (function () {
           indexAxis: horizontal ? "y" : "x",
           plugins: {
             legend: { display: false },
-            title: { display: true, text: `${key} (${expectedTotal.toLocaleString()} records)` },
+            title: { display: false },
             tooltip: exactTooltip(key),
           },
           scales: barScales(horizontal, Math.max(0, ...data)),
