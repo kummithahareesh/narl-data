@@ -248,7 +248,12 @@ window.NARL = (function () {
   function getRecordDate(row) {
     const byRow = dataset?.dateKey ? parseRowDate(row?.[dataset.dateKey]) : null;
     if (byRow) return byRow;
-    return parseRowDate(dataset?.uploadedAt || dataset?.savedAt || dataset?.createdAt);
+    const uploadDate = dataset?.uploadedAt || dataset?.createdAt || dataset?.savedAt;
+    if (typeof uploadDate === "number" && uploadDate > 10000000000) {
+      const d = new Date(uploadDate);
+      return isNaN(d) ? null : d;
+    }
+    return parseRowDate(uploadDate);
   }
 
   // ---------- KPI counters ----------
@@ -331,7 +336,7 @@ window.NARL = (function () {
     Chart.defaults.color = dark ? "#cbd5e1" : "#374151";
     Chart.defaults.borderColor = dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.06)";
     Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    Chart.defaults.animation = (dataset?.rows?.length || 0) > 5000 ? false : { duration: 400 };
+    Chart.defaults.animation = false;
 
     const rows = dataset?.rows || [];
     console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dataset?.dateKey||"upload date"}`);
