@@ -706,7 +706,8 @@ window.NARL = (function () {
         for (const r of rows) for (const c of columns) {
           if (r[c] instanceof Date) r[c] = toISO(r[c]);
         }
-        parsedUpload = { fileName: file.name, sheetName, columns, rows };
+        const uploadedAt = new Date().toISOString();
+        parsedUpload = { fileName: file.name, sheetName, columns, rows, uploadedAt };
         document.getElementById("uploadMeta").classList.remove("d-none");
         document.getElementById("uploadFileName").textContent = file.name;
         document.getElementById("uploadFileInfo").textContent =
@@ -714,7 +715,7 @@ window.NARL = (function () {
         renderPreview();
         // Apply to dashboard immediately
         const dk = detectDateKey(columns, rows);
-        applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk });
+        applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk, uploadedAt });
         // Save into local upload history (survives reloads; user removes via delete)
         addUploadToHistory(parsedUpload);
         // Switch to dashboard so user sees the result
@@ -749,7 +750,7 @@ window.NARL = (function () {
       row_count: upload.rows.length,
       columns: upload.columns,
       rows: upload.rows,
-      created_at: new Date().toISOString(),
+      created_at: upload.uploadedAt || new Date().toISOString(),
     };
     list.unshift(entry);
     saveUploadsList(list);
@@ -778,7 +779,7 @@ window.NARL = (function () {
         const row = loadUploadsList().find(x => x.id === b.dataset.load); if (!row) return;
         const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
         const dk = detectDateKey(columns, rows);
-        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk });
+        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk, uploadedAt: row.created_at });
         showSection("dashboard");
       });
     });
