@@ -398,11 +398,9 @@ window.NARL = (function () {
 
     // Update panel titles and hints to reflect actual Excel column names
     const dateKeyLabel = dataset?.dateKey || "Date";
-
-
-    // Update panel titles and hints to reflect actual Excel column names
     const expKeyLabel = expKey || "Category";
     const statusKeyLabel = statusKey || "Status";
+
     const setTitle = (id, iconCls, text) => { const el = document.getElementById(id); if (el) el.innerHTML = `<i class="${iconCls} me-2"></i>${text}`; };
     setTitle("title-dash-monthly", "fa-solid fa-chart-column", `Monthly by ${dateKeyLabel}`);
     setTitle("title-dash-exp", "fa-solid fa-chart-column", expKeyLabel);
