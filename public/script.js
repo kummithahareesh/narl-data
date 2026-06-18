@@ -307,10 +307,10 @@ window.NARL = (function () {
     };
     return horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis };
   }
-  function exactTooltip(label) {
+  function exactTooltip(_label) {
     return { callbacks: {
       title: (items) => items?.[0]?.label ?? "",
-      label: (ctx) => ` ${label}: ${Number(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed).toLocaleString()}`,
+      label: (ctx) => ` ${Number(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed).toLocaleString()} records`,
     }};
   }
   function validateCounts(chartName, dataArr, expectedTotal) {
