@@ -674,6 +674,32 @@ window.NARL = (function () {
 
   // ---------- Excel upload ----------
   let parsedUpload = null;
+  function cleanColumns(columns, rows) {
+    // SheetJS creates __EMPTY, __EMPTY_1, etc. when Excel headers are blank.
+    // We drop columns that are entirely empty and rename __EMPTY placeholders.
+    const origToClean = {};
+    const cleaned = [];
+    let emptyIdx = 0;
+    for (const c of columns) {
+      const isEmptyPlaceholder = /^__EMPTY(_\d+)?$/i.test(c);
+      const hasData = rows.some(r => r[c] != null && String(r[c]).trim() !== "");
+      if (!hasData && isEmptyPlaceholder) continue; // drop blank placeholder columns
+      const newName = isEmptyPlaceholder ? `Column ${++emptyIdx}` : c;
+      origToClean[c] = newName;
+      cleaned.push(newName);
+    }
+    // Remap row keys to cleaned names so downstream code works with the new headers
+    for (const r of rows) {
+      for (const [orig, clean] of Object.entries(origToClean)) {
+        if (orig !== clean) {
+          r[clean] = r[orig];
+          delete r[orig];
+        }
+      }
+    }
+    return cleaned;
+  }
+
   function renderPreview() {
     const thead = document.querySelector("#uploadPreview thead");
     const tbody = document.querySelector("#uploadPreview tbody");
@@ -694,7 +720,9 @@ window.NARL = (function () {
         const sheetName = wb.SheetNames[0];
         const sheet = wb.Sheets[sheetName];
         const rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: true });
-        const columns = rows.length ? Object.keys(rows[0]) : [];
+        let columns = rows.length ? Object.keys(rows[0]) : [];
+        // Clean up SheetJS-generated empty column names and drop fully-empty columns
+        columns = cleanColumns(columns, rows);
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
           if (r[c] instanceof Date) r[c] = toISO(r[c]);
@@ -770,7 +798,9 @@ window.NARL = (function () {
     list.querySelectorAll("[data-load]").forEach(b => {
       b.addEventListener("click", () => {
         const row = loadUploadsList().find(x => x.id === b.dataset.load); if (!row) return;
-        const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
+        const rows = row.rows || [];
+        let columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
+        columns = cleanColumns(columns, rows);
         const dk = detectDateKey(columns, rows);
         applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk, uploadedAt: row.created_at });
         showSection("dashboard");
@@ -845,7 +875,12 @@ window.NARL = (function () {
 
     // Restore last uploaded dataset (silent), else empty state
     const restored = loadDataset();
-    if (restored) applyDataset(restored, { persist: false, silent: true });
+    if (restored) {
+      const rows = restored.rows || [];
+      let columns = restored.columns || (rows[0] ? Object.keys(rows[0]) : []);
+      columns = cleanColumns(columns, rows);
+      applyDataset({ ...restored, columns, rows }, { persist: false, silent: true });
+    }
     else { updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); }
 
     initUpload();
