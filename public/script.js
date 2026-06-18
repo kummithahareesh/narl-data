@@ -663,7 +663,7 @@ window.NARL = (function () {
 
   // ---------- Dataset apply ----------
   function applyDataset(next, { persist = true, silent = false } = {}) {
-    dataset = { ...next, uploadedAt: next.uploadedAt || next.createdAt || new Date().toISOString() };
+    dataset = { ...next, uploadedAt: next.uploadedAt || next.createdAt || next.savedAt || new Date().toISOString() };
     if (persist) saveDataset();
     updateKPIs();
     buildCharts();
@@ -827,6 +827,7 @@ window.NARL = (function () {
     document.getElementById("section-" + name)?.classList.remove("d-none");
     document.querySelectorAll(".sidebar-nav .nav-link").forEach(l => l.classList.toggle("active", l.dataset.section === name));
     if (window.innerWidth < 992) document.getElementById("sidebar")?.classList.remove("show");
+    requestAnimationFrame(() => Object.values(chartRefs).forEach(c => { try { c?.resize?.(); } catch {} }));
   }
 
   // ---------- Dashboard init ----------
