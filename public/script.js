@@ -503,7 +503,23 @@ window.NARL = (function () {
     }
   }
 
+  // Generic popup: shows a list of records (any subset) in the rowDetail modal
+  function openRecordsModal(title, matchRows) {
+    const cols = dataset?.columns || [];
+    document.getElementById("rowDetailTitle").innerHTML =
+      `<i class="fa-solid fa-table-list me-2"></i>${escapeHtml(title)}`;
+    const fields = document.getElementById("rowDetailFields");
+    fields.innerHTML = (matchRows || []).slice(0, 200).map((r, i) =>
+      `<tr><th class="text-muted small" style="width:60px">#${i+1}</th><td class="small">${cols.map(c => `<div><span class="text-muted">${escapeHtml(c)}:</span> ${escapeHtml(r[c] ?? "")}</div>`).join("")}</td></tr>`
+    ).join("") || `<tr><td class="text-muted small">No matching records.</td></tr>`;
+    const hint = document.getElementById("rowDetailChartHint");
+    if (hint) hint.textContent = matchRows && matchRows.length > 200 ? `Showing first 200 of ${matchRows.length} records.` : "";
+    if (rowDetailChartRef) { try { rowDetailChartRef.destroy(); } catch {} rowDetailChartRef = null; }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("rowDetailModal")).show();
+  }
+
   // Open detail modal for a selected EXP TYPE — shows all rows + breakdown
+
   function openExpTypeDetail(expValue) {
     const expKey = getExpTypeKey(); if (!expKey) return;
     const match = (dataset?.rows || []).filter(r => String(r[expKey]) === String(expValue));
