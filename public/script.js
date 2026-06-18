@@ -358,7 +358,7 @@ window.NARL = (function () {
         data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
-          plugins: { legend: { display: false }, title: { display: true, text: `Monthly by ${dateKeyLabel}` }, tooltip: exactTooltip("Records") },
+          plugins: { legend: { display: false }, title: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(...monthly)),
         },
       });
