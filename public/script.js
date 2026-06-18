@@ -875,7 +875,12 @@ window.NARL = (function () {
 
     // Restore last uploaded dataset (silent), else empty state
     const restored = loadDataset();
-    if (restored) applyDataset(restored, { persist: false, silent: true });
+    if (restored) {
+      const rows = restored.rows || [];
+      let columns = restored.columns || (rows[0] ? Object.keys(rows[0]) : []);
+      columns = cleanColumns(columns, rows);
+      applyDataset({ ...restored, columns, rows }, { persist: false, silent: true });
+    }
     else { updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); }
 
     initUpload();
