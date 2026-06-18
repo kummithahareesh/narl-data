@@ -728,31 +728,48 @@ window.NARL = (function () {
 
   // ---------- Excel upload ----------
   let parsedUpload = null;
+  // Infer a friendly name for a column from a sample of its values.
+  function inferColumnName(samples) {
+    if (!samples || !samples.length) return "Field";
+    let dates = 0, nums = 0, texts = 0, times = 0;
+    const uniq = new Set();
+    for (const v of samples) {
+      uniq.add(String(v));
+      if (v instanceof Date) { dates++; continue; }
+      if (typeof v === "number") { nums++; continue; }
+      const s = String(v).trim();
+      if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) { times++; continue; }
+      if (parseRowDate(s) && /[-/]/.test(s)) { dates++; continue; }
+      if (/^-?\d+([.,]\d+)?$/.test(s)) { nums++; continue; }
+      texts++;
+    }
+    const total = samples.length;
+    if (dates / total > 0.6) return "Date";
+    if (times / total > 0.6) return "Time";
+    if (nums / total > 0.6) return "Number";
+    if (texts > 0 && uniq.size <= Math.max(8, total * 0.3)) return "Category";
+    return "Text";
+  }
+
   function cleanColumns(columns, rows) {
-    // SheetJS creates __EMPTY, __EMPTY_1, etc. when Excel headers are blank.
-    // We drop columns that are entirely empty and rename __EMPTY placeholders.
+    // Drop columns that have no data at all and are unnamed placeholders.
     const origToClean = {};
     const cleaned = [];
-    let emptyIdx = 0;
     for (const c of columns) {
       const isEmptyPlaceholder = /^__EMPTY(_\d+)?$/i.test(c);
       const hasData = rows.some(r => r[c] != null && String(r[c]).trim() !== "");
-      if (!hasData && isEmptyPlaceholder) continue; // drop blank placeholder columns
-      const newName = isEmptyPlaceholder ? `Column ${++emptyIdx}` : c;
-      origToClean[c] = newName;
-      cleaned.push(newName);
+      if (!hasData && isEmptyPlaceholder) continue;
+      origToClean[c] = c;
+      cleaned.push(c);
     }
-    // Remap row keys to cleaned names so downstream code works with the new headers
     for (const r of rows) {
-      for (const [orig, clean] of Object.entries(origToClean)) {
-        if (orig !== clean) {
-          r[clean] = r[orig];
-          delete r[orig];
-        }
+      for (const orig of Object.keys(r)) {
+        if (!(orig in origToClean) && /^__EMPTY(_\d+)?$/i.test(orig)) delete r[orig];
       }
     }
     return cleaned;
   }
+
 
   function openRenameColumnsModal() {
     const cols = dataset?.columns || parsedUpload?.columns || [];
