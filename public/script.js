@@ -307,10 +307,10 @@ window.NARL = (function () {
     };
     return horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis };
   }
-  function exactTooltip(label) {
+  function exactTooltip(_label) {
     return { callbacks: {
       title: (items) => items?.[0]?.label ?? "",
-      label: (ctx) => ` ${label}: ${Number(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed).toLocaleString()}`,
+      label: (ctx) => ` ${Number(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed).toLocaleString()} records`,
     }};
   }
   function validateCounts(chartName, dataArr, expectedTotal) {
@@ -838,58 +838,58 @@ window.NARL = (function () {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true });
         const sheetName = wb.SheetNames[0];
         const sheet = wb.Sheets[sheetName];
-        // Smart header detection: Excel sheets often have a title/banner row
-        // above the real headers. Scan first ~10 rows and pick the one whose
-        // cells look most like column titles, then use it as the headers.
         const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: true, blankrows: false });
-        const scoreHeaderRow = (arr) => {
-          if (!arr || !arr.length) return -1;
-          let s = 0;
+
+        // Find the first row that looks like DATA (mostly numbers/dates), then
+        // treat ALL preceding non-empty rows as header rows and join them per
+        // column. This recovers real headers like "User Name" / "EXP TYPE"
+        // even when the sheet has a banner row above and avoids fake names
+        // like "Column 4" or "Category".
+        const looksLikeData = (arr) => {
+          if (!arr || !arr.length) return false;
+          let dataish = 0, total = 0;
           for (const v of arr) {
             if (v == null || v === "") continue;
-            if (v instanceof Date) { s -= 1; continue; }
-            if (typeof v === "number") { s -= 1; continue; }
+            total++;
+            if (v instanceof Date || typeof v === "number") { dataish++; continue; }
             const t = String(v).trim();
-            if (!t) continue;
-            if (/^\d+([.,]\d+)?$/.test(t)) { s -= 1; continue; }
-            s += t.length <= 40 ? 2 : 1;
+            if (/^-?\d+([.,]\d+)?$/.test(t)) dataish++;
+            else if (parseRowDate(t)) dataish++;
           }
-          return s;
+          return total >= 2 && dataish / total >= 0.5;
         };
-        let headerIdx = 0, bestScore = -Infinity;
-        const scanLimit = Math.min(aoa.length, 10);
+        let dataStart = 0;
+        const scanLimit = Math.min(aoa.length, 15);
         for (let i = 0; i < scanLimit; i++) {
-          const sc = scoreHeaderRow(aoa[i]);
-          if (sc > bestScore) { bestScore = sc; headerIdx = i; }
+          if (looksLikeData(aoa[i])) { dataStart = i; break; }
+          dataStart = i + 1;
         }
-        const headerRow = aoa[headerIdx] || [];
-        const isLikelyHeader = bestScore > 0;
-        // If the picked row doesn't actually look like headers, treat the
-        // whole sheet as data (no header row) and infer names per column.
-        const usingHeaderRow = isLikelyHeader && headerRow.some(h => h != null && String(h).trim() !== "");
-        const dataStart = usingHeaderRow ? headerIdx + 1 : 0;
-        const colCount = Math.max(...aoa.slice(dataStart, dataStart + 200).map(r => (r || []).length), headerRow.length);
-        const autoFlags = [];
+        if (dataStart >= aoa.length) dataStart = Math.min(1, aoa.length);
+
+        const headerRows = aoa.slice(0, dataStart);
+        const colCount = Math.max(
+          ...aoa.slice(dataStart, dataStart + 200).map(r => (r || []).length),
+          ...headerRows.map(r => (r || []).length),
+          1
+        );
+
         const seen = new Map();
         let columns = [];
         for (let i = 0; i < colCount; i++) {
-          let name = usingHeaderRow ? (headerRow[i] == null ? "" : String(headerRow[i]).trim()) : "";
-          let auto = false;
-          if (!name) {
-            // Infer from data type
-            const samples = [];
-            for (let r = dataStart; r < Math.min(aoa.length, dataStart + 50); r++) {
-              const v = aoa[r]?.[i];
-              if (v != null && v !== "") samples.push(v);
-            }
-            name = inferColumnName(samples);
-            auto = true;
+          const parts = [];
+          for (const hr of headerRows) {
+            const v = hr?.[i];
+            if (v == null || v === "") continue;
+            const t = String(v).trim();
+            if (t && !parts.includes(t)) parts.push(t);
           }
-          const base = name; let n = 1;
-          while (seen.has(name)) { n++; name = `${base} ${n}`; }
-          seen.set(name, true);
-          columns.push(name);
-          autoFlags.push(auto);
+          let name = parts.join(" ").trim();
+          if (!name) name = ""; // leave blank — cleanColumns will drop if truly empty
+          const base = name || `_blank_${i}`;
+          let candidate = base, n = 1;
+          while (seen.has(candidate)) { n++; candidate = `${base} ${n}`; }
+          seen.set(candidate, true);
+          columns.push(candidate);
         }
         const rows = [];
         for (let r = dataStart; r < aoa.length; r++) {
@@ -899,9 +899,15 @@ window.NARL = (function () {
           for (let c = 0; c < columns.length; c++) obj[columns[c]] = arr[c] ?? "";
           rows.push(obj);
         }
+        // Drop columns whose name starts with _blank_ AND have no data
+        columns = columns.filter(c => {
+          if (!/^_blank_\d+/.test(c)) return true;
+          const has = rows.some(r => r[c] != null && String(r[c]).trim() !== "");
+          if (!has) { for (const r of rows) delete r[c]; return false; }
+          return true;
+        });
         columns = cleanColumns(columns, rows);
-        const anyAuto = autoFlags.some(Boolean);
-
+        const anyAuto = columns.some(c => /^_blank_\d+/.test(c));
 
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
@@ -914,16 +920,12 @@ window.NARL = (function () {
         document.getElementById("uploadFileInfo").textContent =
           `${sheetName} · ${rows.length.toLocaleString()} rows · ${columns.length} columns · showing first 50`;
         renderPreview();
-        // Apply to dashboard immediately
         const dk = detectDateKey(columns, rows);
         applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk, uploadedAt });
-        // Save into local upload history (survives reloads; user removes via delete)
         addUploadToHistory(parsedUpload);
-        // Switch to dashboard so user sees the result
         showSection("dashboard");
-        // If the Excel had no real headers, prompt the user to name the columns.
         if (anyAuto) {
-          toast("No column titles found — please name them.", "info");
+          toast("Some columns had no title in the Excel — please name them.", "info");
           setTimeout(() => openRenameColumnsModal(), 400);
         }
 
