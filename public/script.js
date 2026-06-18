@@ -846,17 +846,36 @@ window.NARL = (function () {
           if (sc > bestScore) { bestScore = sc; headerIdx = i; }
         }
         const headerRow = aoa[headerIdx] || [];
+        const isLikelyHeader = bestScore > 0;
+        // If the picked row doesn't actually look like headers, treat the
+        // whole sheet as data (no header row) and infer names per column.
+        const usingHeaderRow = isLikelyHeader && headerRow.some(h => h != null && String(h).trim() !== "");
+        const dataStart = usingHeaderRow ? headerIdx + 1 : 0;
+        const colCount = Math.max(...aoa.slice(dataStart, dataStart + 200).map(r => (r || []).length), headerRow.length);
+        const autoFlags = [];
         const seen = new Map();
-        let columns = headerRow.map((h, i) => {
-          let name = (h == null ? "" : String(h)).trim();
-          if (!name) name = `Column ${i + 1}`;
+        let columns = [];
+        for (let i = 0; i < colCount; i++) {
+          let name = usingHeaderRow ? (headerRow[i] == null ? "" : String(headerRow[i]).trim()) : "";
+          let auto = false;
+          if (!name) {
+            // Infer from data type
+            const samples = [];
+            for (let r = dataStart; r < Math.min(aoa.length, dataStart + 50); r++) {
+              const v = aoa[r]?.[i];
+              if (v != null && v !== "") samples.push(v);
+            }
+            name = inferColumnName(samples);
+            auto = true;
+          }
           const base = name; let n = 1;
           while (seen.has(name)) { n++; name = `${base} ${n}`; }
           seen.set(name, true);
-          return name;
-        });
+          columns.push(name);
+          autoFlags.push(auto);
+        }
         const rows = [];
-        for (let r = headerIdx + 1; r < aoa.length; r++) {
+        for (let r = dataStart; r < aoa.length; r++) {
           const arr = aoa[r];
           if (!arr || arr.every(v => v == null || v === "")) continue;
           const obj = {};
@@ -864,6 +883,8 @@ window.NARL = (function () {
           rows.push(obj);
         }
         columns = cleanColumns(columns, rows);
+        const anyAuto = autoFlags.some(Boolean);
+
 
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
