@@ -1063,6 +1063,9 @@ window.NARL = (function () {
   // ---------- Dashboard init ----------
   async function initDashboard() {
     initTheme();
+    // Clear any legacy uploaded data from this browser
+    clearDataset();
+    try { localStorage.removeItem(UPLOADS_KEY); } catch {}
     const supa = getSb();
     const { data: { session } } = await supa.auth.getSession();
     const localSession = getLocalAdminSession();
@@ -1073,15 +1076,8 @@ window.NARL = (function () {
     const td = document.getElementById("todayDate");
     if (td) td.textContent = new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"short",day:"numeric"});
 
-    // Restore last uploaded dataset (silent), else empty state
-    const restored = loadDataset();
-    if (restored) {
-      const rows = restored.rows || [];
-      let columns = restored.columns || (rows[0] ? Object.keys(rows[0]) : []);
-      columns = cleanColumns(columns, rows);
-      applyDataset({ ...restored, columns, rows }, { persist: false, silent: true });
-    }
-    else { updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); }
+    // Start with empty state — no auto-restore from localStorage
+    updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter();
 
     initUpload();
 
