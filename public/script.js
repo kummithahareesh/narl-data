@@ -352,30 +352,41 @@ window.NARL = (function () {
     ["miniBarChart","barChart"].forEach(id => {
       const el = document.getElementById(id); if (!el) return;
       const ctx = el.getContext("2d");
-      const dateKeyLabel = dataset?.dateKey || "Date";
       chartRefs[id] = new Chart(ctx, {
         type: "bar",
         data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
-          plugins: { legend: { display: false }, title: { display: true, text: `Monthly by ${dateKeyLabel}` }, tooltip: exactTooltip("Records") },
+          plugins: { legend: { display: false }, title: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(...monthly)),
+          onClick: (_e, els) => {
+            if (!els?.length) return;
+            const mi = els[0].index;
+            const match = rows.filter(r => { const d = getRecordDate(r); return d && d.getMonth() === mi; });
+            openRecordsModal(`${months[mi]} — ${match.length} records`, match);
+          },
         },
       });
       validateCounts(id, monthly, datedTotal);
     });
 
+
     // Yearly: always bar
     const lineEl = document.getElementById("lineChart");
-    const dateKeyLabel = dataset?.dateKey || "Date";
     if (lineEl) {
       chartRefs.lineChart = new Chart(lineEl.getContext("2d"), {
         type: "bar",
         data: { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false, maxBarThickness: 56 }] },
         options: {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
-          plugins: { legend: { display: false }, title: { display: years.length>0, text: `Yearly by ${dateKeyLabel}` }, tooltip: exactTooltip("Records") },
+          plugins: { legend: { display: false }, title: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(0, ...yearly)),
+          onClick: (_e, els) => {
+            if (!els?.length) return;
+            const y = years[els[0].index];
+            const match = rows.filter(r => { const d = getRecordDate(r); return d && d.getFullYear() === y; });
+            openRecordsModal(`Year ${y} — ${match.length} records`, match);
+          },
         }
       });
       validateCounts("lineChart", yearly, datedTotal);
@@ -386,8 +397,10 @@ window.NARL = (function () {
     const statusKey = getStatusKey();
 
     // Update panel titles and hints to reflect actual Excel column names
+    const dateKeyLabel = dataset?.dateKey || "Date";
     const expKeyLabel = expKey || "Category";
     const statusKeyLabel = statusKey || "Status";
+
     const setTitle = (id, iconCls, text) => { const el = document.getElementById(id); if (el) el.innerHTML = `<i class="${iconCls} me-2"></i>${text}`; };
     setTitle("title-dash-monthly", "fa-solid fa-chart-column", `Monthly by ${dateKeyLabel}`);
     setTitle("title-dash-exp", "fa-solid fa-chart-column", expKeyLabel);
@@ -426,7 +439,7 @@ window.NARL = (function () {
           indexAxis: horizontal ? "y" : "x",
           plugins: {
             legend: { display: false },
-            title: { display: true, text: `${key} (${expectedTotal.toLocaleString()} records)` },
+            title: { display: false },
             tooltip: exactTooltip(key),
           },
           scales: barScales(horizontal, Math.max(0, ...data)),
@@ -460,10 +473,18 @@ window.NARL = (function () {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100, indexAxis: "x",
           plugins: {
             legend: { display:false },
-            title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus} (${statusRows.length})` : `${statusKey || "Status"} (${statusRows.length})` },
+            title: { display: false },
             tooltip: exactTooltip(statusKey || "Status"),
           },
           scales: barScales(false, Math.max(0, ...sData)),
+          onClick: (_e, els) => {
+            if (!els?.length || !statusKey) return;
+            const sv = sLabels[els[0].index];
+            const match = statusRows.filter(r => String(r[statusKey] ?? "—") === String(sv));
+            const ctxLabel = selectedExpForStatus ? ` (${expKeyLabel}: ${selectedExpForStatus})` : "";
+            openRecordsModal(`${statusKeyLabel}: ${sv}${ctxLabel} — ${match.length} records`, match);
+          },
+
         }
       });
       validateCounts("doughnutChart", sData, statusRows.length);
@@ -482,7 +503,23 @@ window.NARL = (function () {
     }
   }
 
+  // Generic popup: shows a list of records (any subset) in the rowDetail modal
+  function openRecordsModal(title, matchRows) {
+    const cols = dataset?.columns || [];
+    document.getElementById("rowDetailTitle").innerHTML =
+      `<i class="fa-solid fa-table-list me-2"></i>${escapeHtml(title)}`;
+    const fields = document.getElementById("rowDetailFields");
+    fields.innerHTML = (matchRows || []).slice(0, 200).map((r, i) =>
+      `<tr><th class="text-muted small" style="width:60px">#${i+1}</th><td class="small">${cols.map(c => `<div><span class="text-muted">${escapeHtml(c)}:</span> ${escapeHtml(r[c] ?? "")}</div>`).join("")}</td></tr>`
+    ).join("") || `<tr><td class="text-muted small">No matching records.</td></tr>`;
+    const hint = document.getElementById("rowDetailChartHint");
+    if (hint) hint.textContent = matchRows && matchRows.length > 200 ? `Showing first 200 of ${matchRows.length} records.` : "";
+    if (rowDetailChartRef) { try { rowDetailChartRef.destroy(); } catch {} rowDetailChartRef = null; }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("rowDetailModal")).show();
+  }
+
   // Open detail modal for a selected EXP TYPE — shows all rows + breakdown
+
   function openExpTypeDetail(expValue) {
     const expKey = getExpTypeKey(); if (!expKey) return;
     const match = (dataset?.rows || []).filter(r => String(r[expKey]) === String(expValue));
@@ -736,10 +773,50 @@ window.NARL = (function () {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true });
         const sheetName = wb.SheetNames[0];
         const sheet = wb.Sheets[sheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: true });
-        let columns = rows.length ? Object.keys(rows[0]) : [];
-        // Clean up SheetJS-generated empty column names and drop fully-empty columns
+        // Smart header detection: Excel sheets often have a title/banner row
+        // above the real headers. Scan first ~10 rows and pick the one whose
+        // cells look most like column titles, then use it as the headers.
+        const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: true, blankrows: false });
+        const scoreHeaderRow = (arr) => {
+          if (!arr || !arr.length) return -1;
+          let s = 0;
+          for (const v of arr) {
+            if (v == null || v === "") continue;
+            if (v instanceof Date) { s -= 1; continue; }
+            if (typeof v === "number") { s -= 1; continue; }
+            const t = String(v).trim();
+            if (!t) continue;
+            if (/^\d+([.,]\d+)?$/.test(t)) { s -= 1; continue; }
+            s += t.length <= 40 ? 2 : 1;
+          }
+          return s;
+        };
+        let headerIdx = 0, bestScore = -Infinity;
+        const scanLimit = Math.min(aoa.length, 10);
+        for (let i = 0; i < scanLimit; i++) {
+          const sc = scoreHeaderRow(aoa[i]);
+          if (sc > bestScore) { bestScore = sc; headerIdx = i; }
+        }
+        const headerRow = aoa[headerIdx] || [];
+        const seen = new Map();
+        let columns = headerRow.map((h, i) => {
+          let name = (h == null ? "" : String(h)).trim();
+          if (!name) name = `Column ${i + 1}`;
+          const base = name; let n = 1;
+          while (seen.has(name)) { n++; name = `${base} ${n}`; }
+          seen.set(name, true);
+          return name;
+        });
+        const rows = [];
+        for (let r = headerIdx + 1; r < aoa.length; r++) {
+          const arr = aoa[r];
+          if (!arr || arr.every(v => v == null || v === "")) continue;
+          const obj = {};
+          for (let c = 0; c < columns.length; c++) obj[columns[c]] = arr[c] ?? "";
+          rows.push(obj);
+        }
         columns = cleanColumns(columns, rows);
+
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
           if (r[c] instanceof Date) r[c] = toISO(r[c]);
