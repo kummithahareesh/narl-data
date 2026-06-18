@@ -115,7 +115,7 @@
           <div class="col-12 col-xl-8">
             <div class="panel">
               <div class="panel-header">
-                <h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-column me-2"></i>Monthly Records</h6>
+                <h6 class="m-0 fw-semibold" id="title-dash-monthly"><i class="fa-solid fa-chart-column me-2"></i>Monthly Records</h6>
               </div>
               <div class="p-3"><div class="chart-box chart-box-sm"><canvas id="miniBarChart"></canvas></div></div>
             </div>
@@ -123,10 +123,10 @@
           <div class="col-12 col-xl-4">
             <div class="panel h-100">
               <div class="panel-header">
-                <h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-column me-2"></i>By EXP Type</h6>
+                <h6 class="m-0 fw-semibold" id="title-dash-exp"><i class="fa-solid fa-chart-column me-2"></i>By EXP Type</h6>
               </div>
               <div class="p-3"><div class="chart-box"><canvas id="miniCatChart"></canvas></div>
-                <div class="text-muted small text-center mt-2">Click a bar to see all records for that EXP Type.</div>
+                <div class="text-muted small text-center mt-2" id="hint-dash-exp">Click a bar to see all records for that EXP Type.</div>
               </div>
             </div>
           </div>
@@ -216,28 +216,28 @@
         <div class="row g-3">
           <div class="col-12 col-xl-6">
             <div class="panel">
-              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-column me-2"></i>Monthly Records</h6></div>
+              <div class="panel-header"><h6 class="m-0 fw-semibold" id="title-ana-monthly"><i class="fa-solid fa-chart-column me-2"></i>Monthly Records</h6></div>
               <div class="p-3"><div class="chart-box"><canvas id="barChart"></canvas></div></div>
             </div>
           </div>
           <div class="col-12 col-xl-6">
             <div class="panel">
-              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-line me-2"></i>Yearly Trend</h6></div>
+              <div class="panel-header"><h6 class="m-0 fw-semibold" id="title-ana-yearly"><i class="fa-solid fa-chart-line me-2"></i>Yearly Trend</h6></div>
               <div class="p-3"><div class="chart-box"><canvas id="lineChart"></canvas></div></div>
             </div>
           </div>
           <div class="col-12 col-xl-6">
             <div class="panel">
-              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-column me-2"></i>EXP Type Distribution</h6></div>
+              <div class="panel-header"><h6 class="m-0 fw-semibold" id="title-ana-exp"><i class="fa-solid fa-chart-column me-2"></i>EXP Type Distribution</h6></div>
               <div class="p-3"><div class="chart-box chart-box-lg"><canvas id="pieChart"></canvas></div>
-                <div class="text-muted small text-center mt-2">Click a bar to drill into that EXP Type.</div>
+                <div class="text-muted small text-center mt-2" id="hint-ana-exp">Click a bar to drill into that EXP Type.</div>
               </div>
             </div>
           </div>
           <div class="col-12 col-xl-6">
             <div class="panel">
               <div class="panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h6 class="m-0 fw-semibold"><i class="fa-solid fa-chart-bar me-2"></i>Status Overview</h6>
+                <h6 class="m-0 fw-semibold" id="title-ana-status"><i class="fa-solid fa-chart-bar me-2"></i>Status Overview</h6>
                 <select id="statusExpFilter" class="form-select form-select-sm" style="max-width:220px"><option value="">All EXP Types</option></select>
               </div>
               <div class="p-3"><div class="chart-box"><canvas id="doughnutChart"></canvas></div></div>

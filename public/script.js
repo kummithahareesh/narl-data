@@ -352,12 +352,13 @@ window.NARL = (function () {
     ["miniBarChart","barChart"].forEach(id => {
       const el = document.getElementById(id); if (!el) return;
       const ctx = el.getContext("2d");
+      const dateKeyLabel = dataset?.dateKey || "Date";
       chartRefs[id] = new Chart(ctx, {
         type: "bar",
         data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
-          plugins: { legend: { display: false }, tooltip: exactTooltip("Records") },
+          plugins: { legend: { display: false }, title: { display: true, text: `Monthly by ${dateKeyLabel}` }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(...monthly)),
         },
       });
@@ -366,13 +367,14 @@ window.NARL = (function () {
 
     // Yearly: always bar
     const lineEl = document.getElementById("lineChart");
+    const dateKeyLabel = dataset?.dateKey || "Date";
     if (lineEl) {
       chartRefs.lineChart = new Chart(lineEl.getContext("2d"), {
         type: "bar",
         data: { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false, maxBarThickness: 56 }] },
         options: {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100,
-          plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" }, tooltip: exactTooltip("Records") },
+          plugins: { legend: { display: false }, title: { display: years.length>0, text: `Yearly by ${dateKeyLabel}` }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(0, ...yearly)),
         }
       });
@@ -382,6 +384,22 @@ window.NARL = (function () {
     // EXP TYPE bar (clickable drill-down)
     const expKey = getExpTypeKey();
     const statusKey = getStatusKey();
+
+    // Update panel titles and hints to reflect actual Excel column names
+    const dateKeyLabel = dataset?.dateKey || "Date";
+    const expKeyLabel = expKey || "Category";
+    const statusKeyLabel = statusKey || "Status";
+    const setTitle = (id, iconCls, text) => { const el = document.getElementById(id); if (el) el.innerHTML = `<i class="${iconCls} me-2"></i>${text}`; };
+    setTitle("title-dash-monthly", "fa-solid fa-chart-column", `Monthly by ${dateKeyLabel}`);
+    setTitle("title-dash-exp", "fa-solid fa-chart-column", expKeyLabel);
+    setTitle("title-ana-monthly", "fa-solid fa-chart-column", `Monthly by ${dateKeyLabel}`);
+    setTitle("title-ana-yearly", "fa-solid fa-chart-line", `Yearly by ${dateKeyLabel}`);
+    setTitle("title-ana-exp", "fa-solid fa-chart-column", `${expKeyLabel} Distribution`);
+    setTitle("title-ana-status", "fa-solid fa-chart-bar", `${statusKeyLabel} Overview`);
+    const hintDash = document.getElementById("hint-dash-exp");
+    if (hintDash) hintDash.textContent = `Click a bar to see all records for that ${expKeyLabel}.`;
+    const hintAna = document.getElementById("hint-ana-exp");
+    if (hintAna) hintAna.textContent = `Click a bar to drill into that ${expKeyLabel}.`;
     const buildBarChart = (canvasId, key, { onClick } = {}) => {
       const el = document.getElementById(canvasId);
       if (!el || !key) return;
@@ -461,7 +479,7 @@ window.NARL = (function () {
     if (dl && expKey) dl.innerHTML = uniqueValues(expKey).map(v => `<option value="${escapeHtml(v)}"></option>`).join("");
     if (statusSel && expKey) {
       const cur = statusSel.value;
-      statusSel.innerHTML = `<option value="">All EXP Types</option>` + uniqueValues(expKey).map(v => `<option ${v===cur?"selected":""}>${escapeHtml(v)}</option>`).join("");
+      statusSel.innerHTML = `<option value="">All ${expKeyLabel}</option>` + uniqueValues(expKey).map(v => `<option ${v===cur?"selected":""}>${escapeHtml(v)}</option>`).join("");
     }
   }
 
