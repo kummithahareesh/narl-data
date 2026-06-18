@@ -460,7 +460,7 @@ window.NARL = (function () {
           responsive: true, maintainAspectRatio: false, resizeDelay: 100, indexAxis: "x",
           plugins: {
             legend: { display:false },
-            title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus} (${statusRows.length})` : `${statusKey || "Status"} (${statusRows.length})` },
+            title: { display: false },
             tooltip: exactTooltip(statusKey || "Status"),
           },
           scales: barScales(false, Math.max(0, ...sData)),
