@@ -677,26 +677,27 @@ window.NARL = (function () {
   function cleanColumns(columns, rows) {
     // SheetJS creates __EMPTY, __EMPTY_1, etc. when Excel headers are blank.
     // We drop columns that are entirely empty and rename __EMPTY placeholders.
+    const origToClean = {};
     const cleaned = [];
     let emptyIdx = 0;
     for (const c of columns) {
       const isEmptyPlaceholder = /^__EMPTY(_\d+)?$/i.test(c);
       const hasData = rows.some(r => r[c] != null && String(r[c]).trim() !== "");
       if (!hasData && isEmptyPlaceholder) continue; // drop blank placeholder columns
-      if (isEmptyPlaceholder) {
-        emptyIdx++;
-        cleaned.push(`Column ${emptyIdx}`);
-      } else {
-        cleaned.push(c);
+      const newName = isEmptyPlaceholder ? `Column ${++emptyIdx}` : c;
+      origToClean[c] = newName;
+      cleaned.push(newName);
+    }
+    // Remap row keys to cleaned names so downstream code works with the new headers
+    for (const r of rows) {
+      for (const [orig, clean] of Object.entries(origToClean)) {
+        if (orig !== clean) {
+          r[clean] = r[orig];
+          delete r[orig];
+        }
       }
     }
-    // Also drop any columns that are completely empty across all rows
-    return cleaned.filter(c => {
-      const key = c.startsWith("Column ") ? columns.find(orig => /^__EMPTY/i.test(orig) && cleaned.indexOf(c) === cleaned.indexOf(c)) : c;
-      // Re-check with the original key if it was renamed
-      const origKey = columns[cleaned.indexOf(c)];
-      return rows.some(r => r[origKey] != null && String(r[origKey]).trim() !== "");
-    });
+    return cleaned;
   }
 
   function renderPreview() {
