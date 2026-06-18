@@ -258,17 +258,10 @@ window.NARL = (function () {
 
   // ---------- KPI counters ----------
   function animateCounter(el, target) {
-    const dur = 900, start = performance.now();
-    const step = (now) => {
-      const p = Math.min((now - start) / dur, 1);
-      el.textContent = Math.floor(p * target).toLocaleString();
-      if (p < 1) requestAnimationFrame(step);
-      else el.textContent = target.toLocaleString();
-    };
-    requestAnimationFrame(step);
+    el.textContent = Number(target || 0).toLocaleString();
   }
   function updateKPIs() {
-    const els = document.querySelectorAll(".stat-value");
+    const els = document.querySelectorAll("#section-dashboard .stat-value");
     if (!els.length) return;
     let total = 0, today = 0, month = 0, year = 0;
     if (dataset?.rows?.length) {
