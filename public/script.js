@@ -942,6 +942,9 @@ window.NARL = (function () {
       document.getElementById("uploadMeta").classList.add("d-none");
       input.value = "";
     });
+    document.getElementById("renameColumns")?.addEventListener("click", openRenameColumnsModal);
+    document.getElementById("renameColumnsSave")?.addEventListener("click", saveRenamedColumns);
+
     renderUploadHistory();
   }
 
