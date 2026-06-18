@@ -694,7 +694,9 @@ window.NARL = (function () {
         const sheetName = wb.SheetNames[0];
         const sheet = wb.Sheets[sheetName];
         const rows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: true });
-        const columns = rows.length ? Object.keys(rows[0]) : [];
+        let columns = rows.length ? Object.keys(rows[0]) : [];
+        // Clean up SheetJS-generated empty column names and drop fully-empty columns
+        columns = cleanColumns(columns, rows);
         // Normalize Date instances to ISO so JSON storage works
         for (const r of rows) for (const c of columns) {
           if (r[c] instanceof Date) r[c] = toISO(r[c]);
