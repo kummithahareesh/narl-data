@@ -1032,9 +1032,18 @@ window.NARL = (function () {
     ["dragleave","drop"].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("drag"); }));
     dz.addEventListener("drop", (e) => { if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]); });
     document.getElementById("clearUpload")?.addEventListener("click", () => {
+      if (!confirm("Remove ALL uploaded data? This clears the current dataset and upload history from this browser.")) return;
       parsedUpload = null;
-      document.getElementById("uploadMeta").classList.add("d-none");
+      document.getElementById("uploadMeta")?.classList.add("d-none");
       input.value = "";
+      // Wipe stored dataset + uploads history
+      clearDataset();
+      try { localStorage.removeItem(UPLOADS_KEY); } catch {}
+      // Refresh UI
+      updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter();
+      renderUploadHistory();
+      try { renderPreview && renderPreview(); } catch {}
+      toast("All uploaded data removed", "secondary");
     });
     document.getElementById("renameColumns")?.addEventListener("click", openRenameColumnsModal);
     document.getElementById("renameColumnsSave")?.addEventListener("click", saveRenamedColumns);
