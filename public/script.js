@@ -386,7 +386,6 @@ window.NARL = (function () {
     const statusKey = getStatusKey();
 
     // Update panel titles and hints to reflect actual Excel column names
-    const dateKeyLabel = dataset?.dateKey || "Date";
     const expKeyLabel = expKey || "Category";
     const statusKeyLabel = statusKey || "Status";
     const setTitle = (id, iconCls, text) => { const el = document.getElementById(id); if (el) el.innerHTML = `<i class="${iconCls} me-2"></i>${text}`; };
