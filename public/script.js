@@ -169,7 +169,7 @@ window.NARL = (function () {
   function detectDateKey(columns, rows) {
     if (!rows.length) return null;
     // Prefer a column named like "date"
-    const named = columns.find(c => /date/i.test(c));
+    const named = columns.find(c => /date|uploaded|created|received|time/i.test(c));
     if (named && rows.some(r => parseRowDate(r[named]))) return named;
     // Otherwise pick the column with most parseable dates
     let best = null, bestScore = 0;
@@ -245,28 +245,31 @@ window.NARL = (function () {
     localStorage.removeItem(DATASET_KEY);
   }
 
+  function getRecordDate(row) {
+    const byRow = dataset?.dateKey ? parseRowDate(row?.[dataset.dateKey]) : null;
+    if (byRow) return byRow;
+    const uploadDate = dataset?.uploadedAt || dataset?.createdAt || dataset?.savedAt;
+    if (typeof uploadDate === "number" && uploadDate > 10000000000) {
+      const d = new Date(uploadDate);
+      return isNaN(d) ? null : d;
+    }
+    return parseRowDate(uploadDate);
+  }
+
   // ---------- KPI counters ----------
   function animateCounter(el, target) {
-    const dur = 900, start = performance.now();
-    const step = (now) => {
-      const p = Math.min((now - start) / dur, 1);
-      el.textContent = Math.floor(p * target).toLocaleString();
-      if (p < 1) requestAnimationFrame(step);
-      else el.textContent = target.toLocaleString();
-    };
-    requestAnimationFrame(step);
+    el.textContent = Number(target || 0).toLocaleString();
   }
   function updateKPIs() {
-    const els = document.querySelectorAll(".stat-value");
+    const els = document.querySelectorAll("#section-dashboard .stat-value");
     if (!els.length) return;
     let total = 0, today = 0, month = 0, year = 0;
     if (dataset?.rows?.length) {
       const now = new Date();
       const ymd = toISO(now), ym = ymd.slice(0,7), y = String(now.getFullYear());
       total = dataset.rows.length;
-      const dk = dataset.dateKey;
-      if (dk) for (const r of dataset.rows) {
-        const d = parseRowDate(r[dk]); if (!d) continue;
+      for (const r of dataset.rows) {
+        const d = getRecordDate(r); if (!d) continue;
         const iso = toISO(d);
         if (iso === ymd) today++;
         if (iso.startsWith(ym)) month++;
@@ -326,22 +329,19 @@ window.NARL = (function () {
     Chart.defaults.color = dark ? "#cbd5e1" : "#374151";
     Chart.defaults.borderColor = dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.06)";
     Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    Chart.defaults.animation = (dataset?.rows?.length || 0) > 5000 ? false : { duration: 400 };
+    Chart.defaults.animation = false;
 
     const rows = dataset?.rows || [];
-    const dk = dataset?.dateKey;
-    console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dk||"(none)"}`);
+    console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dataset?.dateKey||"upload date"}`);
 
     // Monthly bar (across all years — counts every parseable date)
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const monthly = new Array(12).fill(0);
     const yearMap = new Map();
-    if (dk) {
-      for (const r of rows) {
-        const d = parseRowDate(r[dk]); if (!d) continue;
-        monthly[d.getMonth()]++;
-        yearMap.set(d.getFullYear(), (yearMap.get(d.getFullYear()) || 0) + 1);
-      }
+    for (const r of rows) {
+      const d = getRecordDate(r); if (!d) continue;
+      monthly[d.getMonth()]++;
+      yearMap.set(d.getFullYear(), (yearMap.get(d.getFullYear()) || 0) + 1);
     }
     const years = [...yearMap.keys()].sort();
     const yearly = years.map(y => yearMap.get(y));
@@ -356,7 +356,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels: months, datasets: [{ label: "Records", data: monthly, backgroundColor: grad(ctx,"#4f46e5","#06b6d4"), borderRadius: 8, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           plugins: { legend: { display: false }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(...monthly)),
         },
@@ -371,7 +371,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels: years.map(String), datasets: [{ label: "Records", data: yearly, backgroundColor: years.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 8, borderSkipped: false, maxBarThickness: 56 }] },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           plugins: { legend: { display: false }, title: { display: years.length>0, text: "Records per Year" }, tooltip: exactTooltip("Records") },
           scales: barScales(false, Math.max(0, ...yearly)),
         }
@@ -405,7 +405,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels, datasets: [{ label: key, data, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 }] },
         options: {
-          responsive: true, maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100,
           indexAxis: horizontal ? "y" : "x",
           plugins: {
             legend: { display: false },
@@ -440,7 +440,7 @@ window.NARL = (function () {
         type: "bar",
         data: { labels: sLabels, datasets: [{ label: statusKey || "Status", data: sData, backgroundColor: sLabels.map((_,i)=>PALETTE[(i+3)%PALETTE.length]), borderRadius: 6, maxBarThickness: 56 }] },
         options: {
-          responsive: true, maintainAspectRatio: false, indexAxis: "x",
+          responsive: true, maintainAspectRatio: false, resizeDelay: 100, indexAxis: "x",
           plugins: {
             legend: { display:false },
             title: { display:true, text: selectedExpForStatus ? `${statusKey || "Status"} — ${selectedExpForStatus} (${statusRows.length})` : `${statusKey || "Status"} (${statusRows.length})` },
@@ -595,10 +595,10 @@ window.NARL = (function () {
     const expKey = getExpTypeKey();
     if (!expValue || !expKey) { wrap.classList.add("d-none"); return; }
     const match = (dataset?.rows || []).filter(r => String(r[expKey]) === String(expValue));
-    const dk = dataset?.dateKey; const now = new Date();
+    const now = new Date();
     const ym = toISO(now).slice(0,7), y = String(now.getFullYear());
     let m=0, yr=0;
-    if (dk) for (const r of match) { const d = parseRowDate(r[dk]); if (!d) continue;
+    for (const r of match) { const d = getRecordDate(r); if (!d) continue;
       const iso = toISO(d); if (iso.startsWith(ym)) m++; if (iso.startsWith(y)) yr++; }
     document.getElementById("expStatType").textContent = expValue;
     document.getElementById("expStatCount").textContent = match.length.toLocaleString();
@@ -654,8 +654,8 @@ window.NARL = (function () {
   function refreshYearFilter() {
     const sel = document.getElementById("filterYear"); if (!sel) return;
     const years = new Set();
-    if (dataset?.dateKey) for (const r of dataset.rows) {
-      const d = parseRowDate(r[dataset.dateKey]); if (d) years.add(d.getFullYear());
+    if (dataset?.rows?.length) for (const r of dataset.rows) {
+      const d = getRecordDate(r); if (d) years.add(d.getFullYear());
     }
     const list = [...years].sort((a,b)=>b-a);
     sel.innerHTML = `<option value="">All</option>` + list.map(y => `<option>${y}</option>`).join("");
@@ -663,7 +663,7 @@ window.NARL = (function () {
 
   // ---------- Dataset apply ----------
   function applyDataset(next, { persist = true, silent = false } = {}) {
-    dataset = next;
+    dataset = { ...next, uploadedAt: next.uploadedAt || next.createdAt || next.savedAt || new Date().toISOString() };
     if (persist) saveDataset();
     updateKPIs();
     buildCharts();
@@ -699,7 +699,8 @@ window.NARL = (function () {
         for (const r of rows) for (const c of columns) {
           if (r[c] instanceof Date) r[c] = toISO(r[c]);
         }
-        parsedUpload = { fileName: file.name, sheetName, columns, rows };
+        const uploadedAt = new Date().toISOString();
+        parsedUpload = { fileName: file.name, sheetName, columns, rows, uploadedAt };
         document.getElementById("uploadMeta").classList.remove("d-none");
         document.getElementById("uploadFileName").textContent = file.name;
         document.getElementById("uploadFileInfo").textContent =
@@ -707,7 +708,7 @@ window.NARL = (function () {
         renderPreview();
         // Apply to dashboard immediately
         const dk = detectDateKey(columns, rows);
-        applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk });
+        applyDataset({ fileName: file.name, sheetName, columns, rows, dateKey: dk, uploadedAt });
         // Save into local upload history (survives reloads; user removes via delete)
         addUploadToHistory(parsedUpload);
         // Switch to dashboard so user sees the result
@@ -742,7 +743,7 @@ window.NARL = (function () {
       row_count: upload.rows.length,
       columns: upload.columns,
       rows: upload.rows,
-      created_at: new Date().toISOString(),
+      created_at: upload.uploadedAt || new Date().toISOString(),
     };
     list.unshift(entry);
     saveUploadsList(list);
@@ -771,7 +772,7 @@ window.NARL = (function () {
         const row = loadUploadsList().find(x => x.id === b.dataset.load); if (!row) return;
         const rows = row.rows || [], columns = row.columns || (rows[0] ? Object.keys(rows[0]) : []);
         const dk = detectDateKey(columns, rows);
-        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk });
+        applyDataset({ fileName: row.file_name, sheetName: row.sheet_name, columns, rows, dateKey: dk, uploadedAt: row.created_at });
         showSection("dashboard");
       });
     });
@@ -826,6 +827,7 @@ window.NARL = (function () {
     document.getElementById("section-" + name)?.classList.remove("d-none");
     document.querySelectorAll(".sidebar-nav .nav-link").forEach(l => l.classList.toggle("active", l.dataset.section === name));
     if (window.innerWidth < 992) document.getElementById("sidebar")?.classList.remove("show");
+    requestAnimationFrame(() => Object.values(chartRefs).forEach(c => { try { c?.resize?.(); } catch {} }));
   }
 
   // ---------- Dashboard init ----------
