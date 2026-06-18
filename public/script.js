@@ -921,6 +921,12 @@ window.NARL = (function () {
         addUploadToHistory(parsedUpload);
         // Switch to dashboard so user sees the result
         showSection("dashboard");
+        // If the Excel had no real headers, prompt the user to name the columns.
+        if (anyAuto) {
+          toast("No column titles found — please name them.", "info");
+          setTimeout(() => openRenameColumnsModal(), 400);
+        }
+
       } catch (err) {
         console.error(err);
         toast("Could not read file. Make sure it's a valid Excel/CSV.", "danger");
