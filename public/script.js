@@ -1063,6 +1063,9 @@ window.NARL = (function () {
   // ---------- Dashboard init ----------
   async function initDashboard() {
     initTheme();
+    // Clear any legacy uploaded data from this browser
+    clearDataset();
+    try { localStorage.removeItem(UPLOADS_KEY); } catch {}
     const supa = getSb();
     const { data: { session } } = await supa.auth.getSession();
     const localSession = getLocalAdminSession();
