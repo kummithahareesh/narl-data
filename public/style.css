@@ -82,7 +82,9 @@ body{
   display:flex;align-items:center;justify-content:center;
   color:var(--brand-1);font-size:1.6rem;
   box-shadow:0 10px 25px -10px rgba(0,0,0,.4);
+  overflow:hidden;
 }
+.narl-logo img{width:100%;height:100%;object-fit:contain;display:block}
 .narl-logo-sm{width:38px;height:38px;font-size:1rem;border-radius:10px}
 .glass-input{
   background:rgba(255,255,255,.15)!important;border:1px solid rgba(255,255,255,.25)!important;
