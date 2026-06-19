@@ -1253,7 +1253,12 @@ window.NARL = (function () {
     document.getElementById("section-" + name)?.classList.remove("d-none");
     document.querySelectorAll(".sidebar-nav .nav-link").forEach(l => l.classList.toggle("active", l.dataset.section === name));
     if (window.innerWidth < 992) document.getElementById("sidebar")?.classList.remove("show");
-    requestAnimationFrame(() => Object.values(chartRefs).forEach(c => { try { c?.resize?.(); } catch {} }));
+    if (name === "reports") buildReports();
+    if (name === "settings") updateSettingsInfo();
+    requestAnimationFrame(() => {
+      Object.values(chartRefs).forEach(c => { try { c?.resize?.(); } catch {} });
+      try { reportColumnChartRef?.resize?.(); } catch {}
+    });
   }
 
   // ---------- Dashboard init ----------
