@@ -30,7 +30,7 @@ window.NARL = (function () {
 
   // ---------- Toast ----------
   function toast(message, variant = "primary") {
-    const container = document.getElementById("toastContainer"); if (!container) return;
+    if (!notifEnabled) return;
     const id = "t" + Date.now() + Math.random().toString(36).slice(2, 6);
     const colors = { primary:"bg-primary", success:"bg-success", danger:"bg-danger", warning:"bg-warning text-dark", info:"bg-info text-dark", secondary:"bg-secondary" };
     const safe = String(message ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
@@ -131,6 +131,9 @@ window.NARL = (function () {
   let dataset = null;
   let table = null;
   let chartRefs = {};
+  let rowDetailChartRef = null;
+  let reportColumnChartRef = null;
+  let notifEnabled = true;
 
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
@@ -503,6 +506,198 @@ window.NARL = (function () {
     }
   }
 
+  // ---------- Reports ----------
+  function buildReports() {
+    const rows = dataset?.rows || [];
+    const cols = dataset?.columns || [];
+    const expKey = getExpTypeKey();
+
+    // Stats
+    document.getElementById("reportTotalRecords").textContent = rows.length.toLocaleString();
+    document.getElementById("reportColumns").textContent = cols.length.toLocaleString();
+    document.getElementById("reportUploads").textContent = loadUploadsList().length.toLocaleString();
+
+    // Date range
+    let earliest = null, latest = null;
+    for (const r of rows) {
+      const d = getRecordDate(r);
+      if (!d) continue;
+      if (!earliest || d < earliest) earliest = d;
+      if (!latest || d > latest) latest = d;
+    }
+    const drEl = document.getElementById("reportDateRange");
+    if (earliest && latest) {
+      drEl.textContent = `${toISO(earliest)} → ${toISO(latest)}`;
+      drEl.style.fontSize = "1rem";
+    } else {
+      drEl.textContent = "—";
+      drEl.style.fontSize = "1.7rem";
+    }
+
+    // Data quality table
+    const qBody = document.querySelector("#qualityTable tbody");
+    const qEmpty = document.getElementById("qualityEmpty");
+    if (!rows.length) {
+      if (qBody) qBody.innerHTML = "";
+      if (qEmpty) qEmpty.classList.remove("d-none");
+    } else {
+      if (qEmpty) qEmpty.classList.add("d-none");
+      if (qBody) {
+        qBody.innerHTML = cols.map(c => {
+          let missing = 0, unique = new Set(), nums = 0, dates = 0;
+          for (const r of rows) {
+            const v = r[c];
+            if (v == null || String(v).trim() === "") missing++;
+            else {
+              unique.add(String(v));
+              if (typeof v === "number" || /^-?\d+([.,]\d+)?$/.test(String(v))) nums++;
+              else if (parseRowDate(v)) dates++;
+            }
+          }
+          let type = "Text";
+          if (dates > rows.length * 0.5) type = "Date";
+          else if (nums > rows.length * 0.5) type = "Number";
+          else if (unique.size <= Math.min(20, rows.length * 0.3)) type = "Category";
+          return `<tr><td>${escapeHtml(c)}</td><td>${missing}</td><td>${unique.size}</td><td><span class="badge badge-soft">${type}</span></td></tr>`;
+        }).join("");
+      }
+    }
+
+    // Column overview chart (data type distribution)
+    const cEmpty = document.getElementById("columnOverviewEmpty");
+    const cCanvas = document.getElementById("reportColumnChart");
+    if (reportColumnChartRef) { try { reportColumnChartRef.destroy(); } catch {} reportColumnChartRef = null; }
+    if (!rows.length) {
+      if (cEmpty) cEmpty.classList.remove("d-none");
+    } else {
+      if (cEmpty) cEmpty.classList.add("d-none");
+      const typeCounts = { Date:0, Number:0, Category:0, Text:0 };
+      for (const c of cols) {
+        let nums = 0, dates = 0, nonEmpty = 0;
+        for (const r of rows) {
+          const v = r[c];
+          if (v == null || String(v).trim() === "") continue;
+          nonEmpty++;
+          if (typeof v === "number" || /^-?\d+([.,]\d+)?$/.test(String(v))) nums++;
+          else if (parseRowDate(v)) dates++;
+        }
+        if (dates > nonEmpty * 0.5) typeCounts.Date++;
+        else if (nums > nonEmpty * 0.5) typeCounts.Number++;
+        else if (nonEmpty > 0) {
+          const uniq = new Set(rows.map(r => String(r[c]))).size;
+          if (uniq <= Math.min(20, nonEmpty * 0.3)) typeCounts.Category++;
+          else typeCounts.Text++;
+        }
+      }
+      const labels = Object.keys(typeCounts).filter(k => typeCounts[k] > 0);
+      const data = labels.map(l => typeCounts[l]);
+      if (cCanvas) {
+        reportColumnChartRef = new Chart(cCanvas.getContext("2d"), {
+          type: "doughnut",
+          data: { labels, datasets: [{ data, backgroundColor: ["#4f46e5","#06b6d4","#8b5cf6","#10b981"], borderWidth: 0 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+        });
+      }
+    }
+
+    // EXP Type summary table
+    const expBody = document.querySelector("#expTypeReportTable tbody");
+    const expEmpty = document.getElementById("expTypeReportEmpty");
+    if (!expKey || !rows.length) {
+      if (expBody) expBody.innerHTML = "";
+      if (expEmpty) expEmpty.classList.remove("d-none");
+    } else {
+      if (expEmpty) expEmpty.classList.add("d-none");
+      const grp = groupBy(rows, r => r[expKey] ?? "—");
+      const pairs = [...grp.entries()].sort((a,b) => b[1] - a[1]);
+      if (expBody) {
+        expBody.innerHTML = pairs.map(([val, count]) => {
+          const pct = ((count / rows.length) * 100).toFixed(1);
+          let early = null, late = null;
+          for (const r of rows) {
+            if (String(r[expKey] ?? "—") !== String(val)) continue;
+            const d = getRecordDate(r);
+            if (!d) continue;
+            if (!early || d < early) early = d;
+            if (!late || d > late) late = d;
+          }
+          const eStr = early ? toISO(early) : "—";
+          const lStr = late ? toISO(late) : "—";
+          return `<tr><td>${escapeHtml(val)}</td><td>${count}</td><td>${pct}%</td><td>${eStr}</td><td>${lStr}</td></tr>`;
+        }).join("");
+      }
+    }
+  }
+
+  function exportReport() {
+    const rows = dataset?.rows || [];
+    const cols = dataset?.columns || [];
+    if (!rows.length) { toast("Upload data to generate a report.", "warning"); return; }
+    const expKey = getExpTypeKey();
+    const lines = [];
+    lines.push("NARL Data Portal — Summary Report");
+    lines.push(`Generated: ${new Date().toLocaleString()}`);
+    lines.push(`Total Records: ${rows.length}`);
+    lines.push(`Columns: ${cols.length}`);
+    lines.push(`Uploads: ${loadUploadsList().length}`);
+    lines.push("");
+    if (expKey) {
+      lines.push(`EXP Type Breakdown (${expKey}):`);
+      const grp = groupBy(rows, r => r[expKey] ?? "—");
+      const pairs = [...grp.entries()].sort((a,b) => b[1] - a[1]);
+      pairs.forEach(([val, count]) => {
+        lines.push(`${val},${count},${((count/rows.length)*100).toFixed(1)}%`);
+      });
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `narl-report-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Report exported as CSV", "success");
+  }
+
+  function printReport() {
+    const section = document.getElementById("section-reports");
+    if (!section || section.classList.contains("d-none")) { toast("Open the Reports section first.", "warning"); return; }
+    window.print();
+  }
+
+  // ---------- Settings helpers ----------
+  function updateSettingsInfo() {
+    const dsInfo = document.getElementById("settingDatasetInfo");
+    const upInfo = document.getElementById("settingUploadsInfo");
+    if (dsInfo) {
+      dsInfo.textContent = dataset ? `${dataset.fileName} · ${dataset.rows.length} rows · ${dataset.columns.length} cols` : "No data loaded";
+    }
+    if (upInfo) {
+      const n = loadUploadsList().length;
+      upInfo.textContent = n ? `${n} saved upload${n!==1?"s":""}` : "0 saved uploads";
+    }
+  }
+
+  function applySettings() {
+    const ps = document.getElementById("settingPageSize")?.value || "10";
+    localStorage.setItem("narl-page-size", ps);
+    const df = document.getElementById("settingDateFormat")?.value || "iso";
+    localStorage.setItem("narl-date-format", df);
+    if (table) { table.page.len(Number(ps)).draw(); }
+  }
+
+  function loadSettings() {
+    const ps = localStorage.getItem("narl-page-size") || "10";
+    const df = localStorage.getItem("narl-date-format") || "iso";
+    const elPs = document.getElementById("settingPageSize");
+    const elDf = document.getElementById("settingDateFormat");
+    if (elPs) elPs.value = ps;
+    if (elDf) elDf.value = df;
+    notifEnabled = localStorage.getItem("narl-notif") !== "false";
+    const elNotif = document.getElementById("notifSwitch");
+    if (elNotif) elNotif.checked = notifEnabled;
+  }
+
   // Generic popup: shows a list of records (any subset) in the rowDetail modal
   function openRecordsModal(title, matchRows) {
     const cols = dataset?.columns || [];
@@ -549,7 +744,6 @@ window.NARL = (function () {
   }
 
   // ---------- Row detail modal (click a row -> pie/bar of related data) ----------
-  let rowDetailChartRef = null;
   function openRowDetail(rowObj) {
     const cols = dataset?.columns || [];
     const fields = document.getElementById("rowDetailFields");
@@ -723,6 +917,8 @@ window.NARL = (function () {
     buildCharts();
     rebuildTable();
     refreshYearFilter();
+    buildReports();
+    updateSettingsInfo();
     if (!silent) toast(`Dashboard updated from ${next.fileName} (${next.rows.length} rows)`, "success");
   }
 
