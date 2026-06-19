@@ -406,16 +406,79 @@
 
       <!-- Settings Section -->
       <section id="section-settings" class="app-section d-none">
-        <div class="panel">
-          <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-gear me-2"></i>Settings</h6></div>
-          <div class="p-4">
-            <div class="form-check form-switch mb-3">
-              <input class="form-check-input" type="checkbox" id="darkModeSwitch" />
-              <label class="form-check-label" for="darkModeSwitch">Dark mode</label>
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <div class="panel mb-3">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-display me-2"></i>Display</h6></div>
+              <div class="p-3">
+                <div class="form-check form-switch mb-3">
+                  <input class="form-check-input" type="checkbox" id="darkModeSwitch" />
+                  <label class="form-check-label" for="darkModeSwitch">Dark mode</label>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small text-muted">Records per page</label>
+                  <select id="settingPageSize" class="form-select form-select-sm" style="max-width:120px">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </div>
+                <div class="mb-0">
+                  <label class="form-label small text-muted">Date display format</label>
+                  <select id="settingDateFormat" class="form-select form-select-sm" style="max-width:200px">
+                    <option value="iso">YYYY-MM-DD</option>
+                    <option value="locale">Locale (e.g. Jan 1, 2024)</option>
+                    <option value="ddmm">DD-MM-YYYY</option>
+                  </select>
+                </div>
+              </div>
             </div>
-            <div class="form-check form-switch mb-3">
-              <input class="form-check-input" type="checkbox" id="notifSwitch" checked />
-              <label class="form-check-label" for="notifSwitch">Enable notifications</label>
+
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-bell me-2"></i>Notifications</h6></div>
+              <div class="p-3">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="notifSwitch" checked />
+                  <label class="form-check-label" for="notifSwitch">Enable toast notifications</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-6">
+            <div class="panel mb-3">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-database me-2"></i>Data Management</h6></div>
+              <div class="p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <div>
+                    <div class="fw-semibold small">Current dataset</div>
+                    <div class="text-muted small" id="settingDatasetInfo">No data loaded</div>
+                  </div>
+                  <button class="btn btn-outline-danger btn-sm" id="clearDatasetBtn"><i class="fa-regular fa-trash-can me-1"></i>Clear</button>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-0">
+                  <div>
+                    <div class="fw-semibold small">Upload history</div>
+                    <div class="text-muted small" id="settingUploadsInfo">0 saved uploads</div>
+                  </div>
+                  <button class="btn btn-outline-secondary btn-sm" id="clearUploadsBtn"><i class="fa-regular fa-trash-can me-1"></i>Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header"><h6 class="m-0 fw-semibold"><i class="fa-solid fa-circle-info me-2"></i>About</h6></div>
+              <div class="p-3">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                  <div class="narl-logo narl-logo-sm"><i class="fa-solid fa-database"></i></div>
+                  <div>
+                    <div class="fw-semibold">NARL Data Portal</div>
+                    <div class="text-muted small">Version 1.0</div>
+                  </div>
+                </div>
+                <p class="text-muted small mb-0">Upload Excel files, explore your data with interactive charts, search and filter records, and generate reports — all in your browser.</p>
+              </div>
             </div>
           </div>
         </div>
