@@ -1,9 +1,10 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
   beforeLoad: () => {
-    throw redirect({
-      href: "/login.html",
+    throw new Response(null, {
+      status: 302,
+      headers: { Location: "/login.html" },
     });
   },
 });
