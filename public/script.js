@@ -744,7 +744,6 @@ window.NARL = (function () {
   }
 
   // ---------- Row detail modal (click a row -> pie/bar of related data) ----------
-  let rowDetailChartRef = null;
   function openRowDetail(rowObj) {
     const cols = dataset?.columns || [];
     const fields = document.getElementById("rowDetailFields");
