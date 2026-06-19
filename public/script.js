@@ -131,6 +131,9 @@ window.NARL = (function () {
   let dataset = null;
   let table = null;
   let chartRefs = {};
+  let rowDetailChartRef = null;
+  let reportColumnChartRef = null;
+  let notifEnabled = true;
 
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
