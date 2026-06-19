@@ -1312,6 +1312,31 @@ window.NARL = (function () {
     // Status overview EXP-type filter
     document.getElementById("statusExpFilter")?.addEventListener("change", () => buildCharts());
 
+    // Reports actions
+    document.getElementById("exportReport")?.addEventListener("click", exportReport);
+    document.getElementById("printReport")?.addEventListener("click", printReport);
+
+    // Settings actions
+    loadSettings();
+    document.getElementById("settingPageSize")?.addEventListener("change", applySettings);
+    document.getElementById("settingDateFormat")?.addEventListener("change", applySettings);
+    document.getElementById("notifSwitch")?.addEventListener("change", (e) => {
+      notifEnabled = !!e.target.checked;
+      localStorage.setItem("narl-notif", String(notifEnabled));
+    });
+    document.getElementById("clearDatasetBtn")?.addEventListener("click", () => {
+      if (!confirm("Clear the current dataset?")) return;
+      clearDataset();
+      updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); buildReports(); updateSettingsInfo();
+      toast("Dataset cleared", "secondary");
+    });
+    document.getElementById("clearUploadsBtn")?.addEventListener("click", () => {
+      if (!confirm("Clear all upload history?")) return;
+      try { localStorage.removeItem(UPLOADS_KEY); } catch {}
+      renderUploadHistory(); updateSettingsInfo(); buildReports();
+      toast("Upload history cleared", "secondary");
+    });
+
     const doLogout = async (e) => {
       e?.preventDefault();
       clearLocalAdminSession();
