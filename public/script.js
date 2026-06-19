@@ -917,6 +917,8 @@ window.NARL = (function () {
     buildCharts();
     rebuildTable();
     refreshYearFilter();
+    buildReports();
+    updateSettingsInfo();
     if (!silent) toast(`Dashboard updated from ${next.fileName} (${next.rows.length} rows)`, "success");
   }
 
