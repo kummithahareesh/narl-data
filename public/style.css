@@ -27,6 +27,14 @@ body{
   color:var(--text);
   transition:background .3s,color .3s;
 }
+.bg-image{
+  position:fixed;inset:0;
+  background:url('/__l5e/assets-v1/f25e1ec9-40ac-44c8-9980-6d7409dba750/background_narl.jpeg') no-repeat center center;
+  background-size:cover;
+  opacity:.12;
+  z-index:-9999;
+  pointer-events:none;
+}
 
 /* ---------- Gradients & shared ---------- */
 .gradient-text{
