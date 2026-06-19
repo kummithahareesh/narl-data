@@ -31,6 +31,7 @@ window.NARL = (function () {
   // ---------- Toast ----------
   function toast(message, variant = "primary") {
     if (!notifEnabled) return;
+    const container = document.getElementById("toastContainer"); if (!container) return;
     const id = "t" + Date.now() + Math.random().toString(36).slice(2, 6);
     const colors = { primary:"bg-primary", success:"bg-success", danger:"bg-danger", warning:"bg-warning text-dark", info:"bg-info text-dark", secondary:"bg-secondary" };
     const safe = String(message ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
