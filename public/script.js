@@ -31,6 +31,7 @@ window.NARL = (function () {
   // ---------- Toast ----------
   function toast(message, variant = "primary") {
     if (!notifEnabled) return;
+    const container = document.getElementById("toastContainer"); if (!container) return;
     const id = "t" + Date.now() + Math.random().toString(36).slice(2, 6);
     const colors = { primary:"bg-primary", success:"bg-success", danger:"bg-danger", warning:"bg-warning text-dark", info:"bg-info text-dark", secondary:"bg-secondary" };
     const safe = String(message ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
@@ -1253,7 +1254,12 @@ window.NARL = (function () {
     document.getElementById("section-" + name)?.classList.remove("d-none");
     document.querySelectorAll(".sidebar-nav .nav-link").forEach(l => l.classList.toggle("active", l.dataset.section === name));
     if (window.innerWidth < 992) document.getElementById("sidebar")?.classList.remove("show");
-    requestAnimationFrame(() => Object.values(chartRefs).forEach(c => { try { c?.resize?.(); } catch {} }));
+    if (name === "reports") buildReports();
+    if (name === "settings") updateSettingsInfo();
+    requestAnimationFrame(() => {
+      Object.values(chartRefs).forEach(c => { try { c?.resize?.(); } catch {} });
+      try { reportColumnChartRef?.resize?.(); } catch {}
+    });
   }
 
   // ---------- Dashboard init ----------
@@ -1306,6 +1312,31 @@ window.NARL = (function () {
 
     // Status overview EXP-type filter
     document.getElementById("statusExpFilter")?.addEventListener("change", () => buildCharts());
+
+    // Reports actions
+    document.getElementById("exportReport")?.addEventListener("click", exportReport);
+    document.getElementById("printReport")?.addEventListener("click", printReport);
+
+    // Settings actions
+    loadSettings();
+    document.getElementById("settingPageSize")?.addEventListener("change", applySettings);
+    document.getElementById("settingDateFormat")?.addEventListener("change", applySettings);
+    document.getElementById("notifSwitch")?.addEventListener("change", (e) => {
+      notifEnabled = !!e.target.checked;
+      localStorage.setItem("narl-notif", String(notifEnabled));
+    });
+    document.getElementById("clearDatasetBtn")?.addEventListener("click", () => {
+      if (!confirm("Clear the current dataset?")) return;
+      clearDataset();
+      updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); buildReports(); updateSettingsInfo();
+      toast("Dataset cleared", "secondary");
+    });
+    document.getElementById("clearUploadsBtn")?.addEventListener("click", () => {
+      if (!confirm("Clear all upload history?")) return;
+      try { localStorage.removeItem(UPLOADS_KEY); } catch {}
+      renderUploadHistory(); updateSettingsInfo(); buildReports();
+      toast("Upload history cleared", "secondary");
+    });
 
     const doLogout = async (e) => {
       e?.preventDefault();

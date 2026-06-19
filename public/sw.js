@@ -1,5 +1,5 @@
 // NARL offline service worker — caches the app shell and vendor assets.
-const CACHE = "narl-shell-v1";
+const CACHE = "narl-shell-v2";
 const SHELL = [
   "/",
   "/index.html",
