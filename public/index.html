@@ -15,10 +15,13 @@
   </div>
 
   <!-- Sidebar -->
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar sidebar-dark" id="sidebar">
     <div class="sidebar-brand">
       <img src="/narl_logo.jpeg" alt="NARL" class="narl-logo narl-logo-sm">
-      <span class="brand-text">NARL</span>
+      <div class="sidebar-brand-text">
+        <span class="brand-text">NARL</span>
+        <small class="brand-subtitle">Data Portal</small>
+      </div>
     </div>
     <nav class="sidebar-nav">
       <a href="#dashboard" class="nav-link active" data-section="dashboard"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a>
@@ -27,8 +30,8 @@
       <a href="#analytics" class="nav-link" data-section="analytics"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
       <a href="#reports" class="nav-link" data-section="reports"><i class="fa-solid fa-file-lines"></i><span>Reports</span></a>
       <a href="#settings" class="nav-link" data-section="settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
-      <a href="#" id="logoutLink" class="nav-link text-danger-emphasis"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a>
     </nav>
+    <a href="#" id="logoutLink" class="nav-link sidebar-logout"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a>
   </aside>
 
   <!-- Main -->
@@ -36,8 +39,11 @@
     <!-- Navbar -->
     <nav class="navbar app-navbar px-3">
       <div class="d-flex align-items-center gap-2">
-        <button class="btn btn-icon" id="sidebarToggle" aria-label="Toggle sidebar"><i class="fa-solid fa-bars"></i></button>
-        <h5 class="m-0 fw-bold gradient-text">NARL Data Portal</h5>
+        <button class="btn btn-icon d-lg-none" id="sidebarToggle" aria-label="Toggle sidebar"><i class="fa-solid fa-bars"></i></button>
+        <div class="navbar-title-group">
+          <h5 class="m-0 fw-bold gradient-text">NARL Data Portal</h5>
+          <small class="text-muted d-none d-md-block">National Atmospheric Research Laboratory</small>
+        </div>
       </div>
       <div class="d-flex align-items-center gap-2">
         <button class="btn btn-icon" id="themeToggle" aria-label="Toggle theme"><i class="fa-solid fa-moon"></i></button>
@@ -138,11 +144,11 @@
       <section id="section-search" class="app-section d-none">
         <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
           <div>
-            <h4 class="fw-bold mb-1"><i class="fa-solid fa-magnifying-glass me-2"></i>Search Records</h4>
-            <p class="text-muted mb-0">Find and filter your uploaded data by EXP Type, date, and more.</p>
+            <h2 class="page-title fw-bold mb-1">Search Records</h2>
+            <p class="text-muted mb-0">Slice your datasets with precision filters.</p>
           </div>
         </div>
-        <div class="panel mb-3 search-filter-card">
+        <div class="panel mb-3 search-filter-card search-filter-modern">
           <div class="p-3 p-md-4">
             <div class="row g-3">
               <div class="col-12 col-sm-6 col-lg-3">
