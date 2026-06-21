@@ -276,3 +276,20 @@ table.dataTable tbody tr:hover{background:rgba(79,70,229,.06)!important}
   background:rgba(79,70,229,.05);
 }
 .upload-dropzone i{color:var(--brand-1)}
+
+/* Search Records — interactive filter card */
+.search-filter-card .form-select,
+.search-filter-card .form-control{
+  border-radius: 10px;
+  transition: box-shadow .2s ease, border-color .2s ease, transform .15s ease;
+}
+.search-filter-card .form-select:hover,
+.search-filter-card .form-control:hover{ border-color: var(--brand, #6366f1); }
+.search-filter-card .form-select:focus,
+.search-filter-card .form-control:focus{
+  box-shadow: 0 0 0 4px rgba(99,102,241,.15);
+  border-color: var(--brand, #6366f1);
+}
+.search-filter-card .form-label{ font-weight: 600; letter-spacing: .01em; }
+.search-filter-card .btn{ border-radius: 10px; }
+.search-filter-card .btn-outline-secondary:hover{ transform: translateY(-1px); }
