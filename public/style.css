@@ -310,9 +310,8 @@ table.dataTable tbody tr:hover{background:rgba(79,70,229,.06)!important}
   --shadow-btn:0 4px 12px rgba(0,0,0,.08);
 }
 body{
-  background:linear-gradient(180deg,var(--page-bg-1),var(--page-bg-2));
+  background:transparent;
 }
-.bg-image{display:none}
 
 /* Sidebar dark */
 .sidebar.sidebar-dark{
