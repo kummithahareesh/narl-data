@@ -823,7 +823,7 @@ window.NARL = (function () {
       pageLength: 10, lengthMenu: [5,10,25,50,100],
       order: dateColIdx >= 0 ? [[dateColIdx, "desc"]] : [],
       responsive: true, fixedHeader: true,
-      dom: '<"d-flex justify-content-between flex-wrap gap-2 mb-3"Bf>rtip',
+      dom: 'rtip',
       buttons: [
         { extend:"copy",  className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-regular fa-copy me-1"></i>Copy' },
         { extend:"csv",   className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-file-csv me-1"></i>CSV' },
