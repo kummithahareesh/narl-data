@@ -856,29 +856,79 @@ window.NARL = (function () {
     wrap.classList.remove("d-none");
   }
 
+  // Find a column key by fuzzy patterns (case/space-insensitive)
+  function findColKey(patterns) {
+    const cols = dataset?.columns || [];
+    const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+    for (const p of patterns) {
+      const np = norm(p);
+      const exact = cols.find(c => norm(c) === np);
+      if (exact) return exact;
+    }
+    for (const p of patterns) {
+      const re = new RegExp(p, "i");
+      const fuzzy = cols.find(c => re.test(c));
+      if (fuzzy) return fuzzy;
+    }
+    return null;
+  }
+  function getUserKey()   { return findColKey(["user name","username","user"]); }
+  function getRegionKey() { return findColKey(["region"]); }
+  function getEsfKey()    { return findColKey(["esf name","esfname","esf"]); }
+
+  function fillSelect(id, values, current) {
+    const sel = document.getElementById(id); if (!sel) return;
+    const cur = current ?? sel.value;
+    sel.innerHTML = `<option value="">All</option>` + values.map(v => `<option ${v===cur?"selected":""}>${escapeHtml(v)}</option>`).join("");
+  }
+
+  function refreshSearchFilters() {
+    fillSelect("filterExpType", uniqueValues(getExpTypeKey()));
+    fillSelect("filterUser",    uniqueValues(getUserKey()));
+    fillSelect("filterRegion",  uniqueValues(getRegionKey()));
+    fillSelect("filterEsf",     uniqueValues(getEsfKey()));
+  }
+
+  function updateRecordsFoundLabel() {
+    const lbl = document.getElementById("recordsFoundLabel");
+    const pg = document.getElementById("recordsPageLabel");
+    if (!table) { if (lbl) lbl.innerHTML = '<i class="fa-solid fa-table-list me-2"></i>0 records found'; if (pg) pg.textContent = "Page 1 of 1"; return; }
+    const info = table.page.info();
+    if (lbl) lbl.innerHTML = `<i class="fa-solid fa-table-list me-2"></i>${info.recordsDisplay.toLocaleString()} records found`;
+    if (pg)  pg.textContent = `Page ${info.pages ? info.page+1 : 1} of ${Math.max(1, info.pages)}`;
+  }
+
   function applyFilters() {
     if (!table) return;
-    const search = document.getElementById("filterSearch").value.trim();
-    const date = document.getElementById("filterDate").value;
-    const month = document.getElementById("filterMonth").value;
-    const year = document.getElementById("filterYear").value;
-    const from = document.getElementById("filterFrom").value;
-    const to = document.getElementById("filterTo").value;
-    const cols = dataset?.columns || [];
-    const dateIdx = dataset?.dateKey ? cols.indexOf(dataset.dateKey) : -1;
-    const expKey = getExpTypeKey();
-    const expIdx = expKey ? cols.indexOf(expKey) : -1;
-    const expValues = uniqueValues(expKey);
-    const expExact = expValues.find(v => v.toLowerCase() === search.toLowerCase());
+    const search   = document.getElementById("filterSearch").value.trim();
+    const expSel   = document.getElementById("filterExpType").value;
+    const userSel  = document.getElementById("filterUser").value;
+    const regSel   = document.getElementById("filterRegion").value;
+    const esfSel   = document.getElementById("filterEsf").value;
+    const date     = document.getElementById("filterDate").value;
+    const month    = document.getElementById("filterMonth").value; // "01".."12"
+    const year     = document.getElementById("filterYear").value;
+    const from     = document.getElementById("filterFrom").value;
+    const to       = document.getElementById("filterTo").value;
+    const cols     = dataset?.columns || [];
+    const dateIdx  = dataset?.dateKey ? cols.indexOf(dataset.dateKey) : -1;
+    const idxOf    = k => k ? cols.indexOf(k) : -1;
+    const expIdx   = idxOf(getExpTypeKey());
+    const userIdx  = idxOf(getUserKey());
+    const regIdx   = idxOf(getRegionKey());
+    const esfIdx   = idxOf(getEsfKey());
     $.fn.dataTable.ext.search.pop();
     $.fn.dataTable.ext.search.push((s, row) => {
-      if (expIdx >= 0 && expExact && String(row[expIdx]) !== expExact) return false;
+      if (expSel  && expIdx  >= 0 && String(row[expIdx])  !== expSel)  return false;
+      if (userSel && userIdx >= 0 && String(row[userIdx]) !== userSel) return false;
+      if (regSel  && regIdx  >= 0 && String(row[regIdx])  !== regSel)  return false;
+      if (esfSel  && esfIdx  >= 0 && String(row[esfIdx])  !== esfSel)  return false;
       if (dateIdx >= 0) {
         const d = row[dateIdx];
         if (!d) { if (date||month||year||from||to) return false; }
         else {
           if (date && d !== date) return false;
-          if (month && !d.startsWith(month)) return false;
+          if (month && d.slice(5,7) !== month) return false;
           if (year && !d.startsWith(year)) return false;
           if (from && d < from) return false;
           if (to && d > to) return false;
@@ -886,16 +936,19 @@ window.NARL = (function () {
       }
       return true;
     });
-    table.search(expExact ? "" : (search || "")).draw();
-    updateExpTypeStats(expExact || "");
-    toast(expExact ? `Showing only "${expExact}"` : "Filters applied", "info");
+    table.search(search || "").draw();
+    updateExpTypeStats(expSel || "");
+    updateRecordsFoundLabel();
+    toast(expSel ? `Showing only "${expSel}"` : "Filters applied", "info");
   }
   function resetFilters() {
-    ["filterSearch","filterDate","filterWeek","filterMonth","filterYear","filterFrom","filterTo"]
+    ["filterSearch","filterExpType","filterUser","filterRegion","filterEsf",
+     "filterDate","filterWeek","filterMonth","filterYear","filterFrom","filterTo"]
       .forEach(id => { const el=document.getElementById(id); if(el) el.value=""; });
     $.fn.dataTable.ext.search.pop();
     table?.search("").draw();
     updateExpTypeStats("");
+    updateRecordsFoundLabel();
     toast("Filters reset", "secondary");
   }
 
