@@ -1369,10 +1369,22 @@ window.NARL = (function () {
     document.getElementById("applyFilters")?.addEventListener("click", applyFilters);
     document.getElementById("resetFilters")?.addEventListener("click", resetFilters);
 
-    // Live filter as user picks/types an EXP TYPE
-    const fs = document.getElementById("filterSearch");
-    fs?.addEventListener("input", () => { applyFilters(); });
-    fs?.addEventListener("change", () => { applyFilters(); });
+    // Live filter as user types or changes any filter
+    ["filterSearch","filterExpType","filterUser","filterRegion","filterEsf",
+     "filterDate","filterMonth","filterYear","filterFrom","filterTo"].forEach(id => {
+      const el = document.getElementById(id); if (!el) return;
+      const evt = el.tagName === "SELECT" || el.type === "date" ? "change" : "input";
+      el.addEventListener(evt, () => applyFilters());
+    });
+
+    // Export buttons trigger DataTables' built-in exports
+    const fireBtn = (sel) => { try { table?.button(sel).trigger(); } catch {} };
+    document.getElementById("exportCsvBtn")?.addEventListener("click", () => fireBtn(".buttons-csv"));
+    document.getElementById("exportExcelBtn")?.addEventListener("click", () => fireBtn(".buttons-excel"));
+    document.getElementById("exportPdfBtn")?.addEventListener("click", () => {
+      // Fallback: print dialog acts as "Save as PDF"
+      try { table?.button(".buttons-print").trigger(); } catch { window.print(); }
+    });
 
     // Status overview EXP-type filter
     document.getElementById("statusExpFilter")?.addEventListener("change", () => buildCharts());
