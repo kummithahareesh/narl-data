@@ -971,8 +971,10 @@ window.NARL = (function () {
     buildCharts();
     rebuildTable();
     refreshYearFilter();
+    refreshSearchFilters();
     buildReports();
     updateSettingsInfo();
+    updateRecordsFoundLabel();
     if (!silent) toast(`Dashboard updated from ${next.fileName} (${next.rows.length} rows)`, "success");
   }
 
