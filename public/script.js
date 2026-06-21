@@ -831,6 +831,7 @@ window.NARL = (function () {
         { extend:"print", className:"btn btn-sm btn-outline-secondary", text:'<i class="fa-solid fa-print me-1"></i>Print' },
       ],
       language: { search: "", searchPlaceholder: "Search records..." },
+      drawCallback: function () { updateRecordsFoundLabel(); },
     });
     $(tableEl).off("click.rowdetail").on("click.rowdetail", "tbody tr", function () {
       const rowData = table.row(this).data(); if (!rowData) return;
