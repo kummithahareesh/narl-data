@@ -135,6 +135,7 @@ window.NARL = (function () {
   let rowDetailChartRef = null;
   let reportColumnChartRef = null;
   let notifEnabled = true;
+  let selectedYear = "all";
 
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
@@ -326,6 +327,25 @@ window.NARL = (function () {
     }
   }
 
+  function populateYearSelect(id, years) {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value || selectedYear;
+    sel.innerHTML = `<option value="all">All Years</option>` +
+      years.map(y => `<option value="${y}" ${String(y) === cur ? "selected" : ""}>${y}</option>`).join("");
+    sel.onchange = () => {
+      selectedYear = sel.value;
+      document.querySelectorAll(".year-filter").forEach(s => { if (s.value !== selectedYear) s.value = selectedYear; });
+      buildCharts();
+    };
+  }
+
+  function syncYearSelects() {
+    document.querySelectorAll(".year-filter").forEach(sel => {
+      if (sel.value !== selectedYear) sel.value = selectedYear;
+    });
+  }
+
   function buildCharts() {
     Object.values(chartRefs).forEach(c => { try { c?.destroy?.(); } catch {} });
     chartRefs = {};
@@ -338,18 +358,27 @@ window.NARL = (function () {
     const rows = dataset?.rows || [];
     console.debug(`[charts] rebuilding for ${rows.length} rows, dateKey=${dataset?.dateKey||"upload date"}`);
 
-    // Monthly bar (across all years — counts every parseable date)
+    // Monthly bar — optionally filtered by selected year
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    const monthly = new Array(12).fill(0);
     const yearMap = new Map();
     for (const r of rows) {
       const d = getRecordDate(r); if (!d) continue;
-      monthly[d.getMonth()]++;
       yearMap.set(d.getFullYear(), (yearMap.get(d.getFullYear()) || 0) + 1);
     }
     const years = [...yearMap.keys()].sort();
     const yearly = years.map(y => yearMap.get(y));
-    const datedTotal = monthly.reduce((a,b)=>a+b,0);
+
+    populateYearSelect("dashYearFilter", years);
+    populateYearSelect("anaYearFilter", years);
+    syncYearSelects();
+
+    const activeYear = selectedYear === "all" ? null : +selectedYear;
+    const monthly = new Array(12).fill(0);
+    for (const r of rows) {
+      const d = getRecordDate(r); if (!d) continue;
+      if (activeYear == null || d.getFullYear() === activeYear) monthly[d.getMonth()]++;
+    }
+    const monthlyTotal = monthly.reduce((a,b)=>a+b,0);
 
     const grad = (ctx,a,b)=>{const g=ctx.createLinearGradient(0,0,0,300);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
 
@@ -366,12 +395,16 @@ window.NARL = (function () {
           onClick: (_e, els) => {
             if (!els?.length) return;
             const mi = els[0].index;
-            const match = rows.filter(r => { const d = getRecordDate(r); return d && d.getMonth() === mi; });
-            openRecordsModal(`${months[mi]} — ${match.length} records`, match);
+            const match = rows.filter(r => {
+              const d = getRecordDate(r);
+              return d && d.getMonth() === mi && (activeYear == null || d.getFullYear() === activeYear);
+            });
+            const yearLabel = activeYear == null ? "All Years" : activeYear;
+            openRecordsModal(`${months[mi]} (${yearLabel}) — ${match.length} records`, match);
           },
         },
       });
-      validateCounts(id, monthly, datedTotal);
+      validateCounts(id, monthly, monthlyTotal);
     });
 
 
