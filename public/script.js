@@ -1438,7 +1438,7 @@ window.NARL = (function () {
     document.getElementById("clearDatasetBtn")?.addEventListener("click", () => {
       if (!confirm("Clear the current dataset?")) return;
       clearDataset();
-      updateKPIs(); buildCharts(); rebuildTable(); buildReports(); updateSettingsInfo();
+      updateKPIs(); buildCharts(); rebuildTable(); refreshYearFilter(); buildReports(); updateSettingsInfo();
       toast("Dataset cleared", "secondary");
     });
     document.getElementById("clearUploadsBtn")?.addEventListener("click", () => {
