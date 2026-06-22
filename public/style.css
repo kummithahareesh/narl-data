@@ -187,7 +187,14 @@ body{
 .panel-header{
   padding:1rem 1.25rem;border-bottom:1px solid var(--border);
   display:flex;justify-content:space-between;align-items:center;
+  gap:.75rem;flex-wrap:wrap;
 }
+.year-filter{
+  background:var(--bg);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:.35rem 2rem .35rem .75rem;
+  font-size:.85rem;font-weight:500;
+}
+.year-filter:focus{outline:none;border-color:var(--brand-1);box-shadow:0 0 0 3px rgba(79,70,229,.12);}
 .chart-box{
   position:relative;
   width:100%;
