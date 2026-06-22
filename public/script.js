@@ -367,6 +367,7 @@ window.NARL = (function () {
     }
     const years = [...yearMap.keys()].sort();
     const yearly = years.map(y => yearMap.get(y));
+    const datedTotal = yearly.reduce((a, b) => a + b, 0);
 
     populateYearSelect("dashYearFilter", years);
     populateYearSelect("anaYearFilter", years);
