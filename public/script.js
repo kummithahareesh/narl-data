@@ -315,7 +315,12 @@ window.NARL = (function () {
   function exactTooltip(_label) {
     return { callbacks: {
       title: (items) => items?.[0]?.label ?? "",
-      label: (ctx) => ` ${Number(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed).toLocaleString()} records`,
+      label: (ctx) => {
+        const raw = (ctx.dataset?.data?.[ctx.dataIndex]);
+        const val = (raw != null) ? raw
+          : (ctx.chart?.options?.indexAxis === "y" ? ctx.parsed.x : ctx.parsed.y);
+        return ` ${Number(val || 0).toLocaleString()} records`;
+      },
     }};
   }
   function validateCounts(chartName, dataArr, expectedTotal) {
